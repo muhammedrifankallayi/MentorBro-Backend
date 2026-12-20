@@ -6,7 +6,7 @@ function toUser(student) {
     return {
         id: String(student._id),
         name: student.name,
-        email: student.email,
+        email: student.email ?? null,
         whatsapp: student.whatsapp,
         profession: student.profession,
         role: 'STUDENT',

@@ -23,7 +23,7 @@ const nullableUrl = url.allow(null, '').empty('').default(null);
 
 const register = Joi.object({
     name: Joi.string().trim().min(2).max(80).required().messages({ 'string.min': 'Enter your full name', 'string.empty': 'Enter your full name' }),
-    email: Joi.string().trim().lowercase().email().required().messages({ 'string.email': 'Enter a valid email', 'string.empty': 'Enter a valid email' }),
+    email: Joi.string().trim().lowercase().email().empty('').optional().messages({ 'string.email': 'Enter a valid email' }),
     whatsapp,
     profession: Joi.string().valid(...PROFESSIONS).required().messages({ 'any.only': 'Select your profession', 'any.required': 'Select your profession' }),
 });

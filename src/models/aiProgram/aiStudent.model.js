@@ -8,7 +8,8 @@ const mongoose = require('mongoose');
 const aiStudentSchema = new mongoose.Schema(
     {
         name: { type: String, required: true, trim: true, maxlength: 80 },
-        email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+        // optional: registration asks only for the WhatsApp number (no unique index, so many can be empty)
+        email: { type: String, lowercase: true, trim: true },
         /** E.164, e.g. +919876543210. Used for OTP login. */
         whatsapp: { type: String, required: true, unique: true, trim: true },
         profession: { type: String, required: true, trim: true },

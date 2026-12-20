@@ -9,14 +9,14 @@ const { ErrorCode } = require('./constants');
 const TOKEN_ROLE = 'ai_student';
 
 const alreadyRegistered = () =>
-    new AppError('An account with this WhatsApp number or email already exists. Please log in.', 409, ErrorCode.ALREADY_REGISTERED);
+    new AppError('An account with this WhatsApp number already exists. Please log in.', 409, ErrorCode.ALREADY_REGISTERED);
 
 /**
  * Step 1 of registration. The account is created only after the WhatsApp
  * number is verified, so nobody can block a number they don't own.
  */
 async function startRegistration(data) {
-    const existing = await AiStudent.exists({ $or: [{ whatsapp: data.whatsapp }, { email: data.email }] });
+    const existing = await AiStudent.exists({ whatsapp: data.whatsapp });
     if (existing) throw alreadyRegistered();
     return otp.issue(data.whatsapp, 'REGISTER', data);
 }
