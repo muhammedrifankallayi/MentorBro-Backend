@@ -17,21 +17,29 @@ const whatsapp = Joi.string()
     })
     .messages({ 'any.invalid': 'Enter a valid WhatsApp number', 'string.empty': 'Enter your WhatsApp number' });
 
+const email = Joi.string()
+    .trim()
+    .lowercase()
+    .email()
+    .max(254)
+    .required()
+    .messages({ 'string.email': 'Enter a valid email', 'string.empty': 'Enter your email' });
+
 const objectId = Joi.string().hex().length(24).messages({ 'string.hex': 'Invalid id', 'string.length': 'Invalid id' });
 const url = Joi.string().trim().uri({ scheme: ['http', 'https'] }).max(500);
 const nullableUrl = url.allow(null, '').empty('').default(null);
 
 const register = Joi.object({
     name: Joi.string().trim().min(2).max(80).required().messages({ 'string.min': 'Enter your full name', 'string.empty': 'Enter your full name' }),
-    email: Joi.string().trim().lowercase().email().empty('').optional().messages({ 'string.email': 'Enter a valid email' }),
+    email,
     whatsapp,
     profession: Joi.string().valid(...PROFESSIONS).required().messages({ 'any.only': 'Select your profession', 'any.required': 'Select your profession' }),
 });
 
-const requestOtp = Joi.object({ whatsapp });
+const requestOtp = Joi.object({ email });
 
 const verifyOtp = Joi.object({
-    whatsapp,
+    email,
     code: Joi.string()
         .trim()
         .pattern(new RegExp(`^\\d{${OTP_LENGTH}}$`))

@@ -16,14 +16,14 @@ const register = catchAsync(async (req, res) => {
     ApiResponse.success(res, await authService.startRegistration(req.body), 'Code sent');
 });
 
-/** Login with WhatsApp number → sends OTP. */
+/** Login with email → sends OTP. */
 const requestOtp = catchAsync(async (req, res) => {
-    ApiResponse.success(res, await authService.startLogin(req.body.whatsapp), 'Code sent');
+    ApiResponse.success(res, await authService.startLogin(req.body.email), 'Code sent');
 });
 
 /** Verifies the OTP (registration or login) and sets the session cookie. */
 const verify = catchAsync(async (req, res) => {
-    const { token, expiresAt } = await authService.verify(req.body.whatsapp, req.body.code);
+    const { token, expiresAt } = await authService.verify(req.body.email, req.body.code);
     setSessionCookie(res, token, expiresAt);
     ApiResponse.success(res, { ok: true }, 'Logged in');
 });

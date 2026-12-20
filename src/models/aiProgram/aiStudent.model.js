@@ -2,15 +2,15 @@ const mongoose = require('mongoose');
 
 /**
  * A student of the AI Master Class (yourmentorbro.com webinar program).
- * Separate from the mentorship `Student` model: no password, logs in with a
- * WhatsApp OTP, and belongs to one 10-day AiBatch at a time.
+ * Separate from the mentorship `Student` model: no password, logs in with an
+ * email OTP, and belongs to one 10-day AiBatch at a time.
  */
 const aiStudentSchema = new mongoose.Schema(
     {
         name: { type: String, required: true, trim: true, maxlength: 80 },
-        // optional: registration asks only for the WhatsApp number (no unique index, so many can be empty)
+        /** Verified by OTP; used to log in. Unique when set (older accounts may have none). */
         email: { type: String, lowercase: true, trim: true },
-        /** E.164, e.g. +919876543210. Used for OTP login. */
+        /** E.164, e.g. +919876543210. Contact number for class updates (not verified). */
         whatsapp: { type: String, required: true, unique: true, trim: true },
         profession: { type: String, required: true, trim: true },
 
@@ -33,5 +33,7 @@ const aiStudentSchema = new mongoose.Schema(
 aiStudentSchema.index({ batch: 1, status: 1 });
 aiStudentSchema.index({ certificateNo: 1 }, { unique: true, partialFilterExpression: { certificateNo: { $type: 'string' } } });
 aiStudentSchema.index({ createdAt: -1 });
+
+aiStudentSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } });
 
 module.exports = mongoose.model('AiStudent', aiStudentSchema);

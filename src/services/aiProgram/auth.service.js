@@ -9,33 +9,33 @@ const { ErrorCode } = require('./constants');
 const TOKEN_ROLE = 'ai_student';
 
 const alreadyRegistered = () =>
-    new AppError('An account with this WhatsApp number already exists. Please log in.', 409, ErrorCode.ALREADY_REGISTERED);
+    new AppError('An account with this email or WhatsApp number already exists. Please log in.', 409, ErrorCode.ALREADY_REGISTERED);
 
 /**
- * Step 1 of registration. The account is created only after the WhatsApp
- * number is verified, so nobody can block a number they don't own.
+ * Step 1 of registration. The account is created only after the email is
+ * verified, so nobody can block an address they don't own.
  */
 async function startRegistration(data) {
-    const existing = await AiStudent.exists({ whatsapp: data.whatsapp });
+    const existing = await AiStudent.exists({ $or: [{ email: data.email }, { whatsapp: data.whatsapp }] });
     if (existing) throw alreadyRegistered();
-    return otp.issue(data.whatsapp, 'REGISTER', data);
+    return otp.issue(data.email, 'REGISTER', data, data.name);
 }
 
-async function startLogin(whatsapp) {
-    const student = await AiStudent.exists({ whatsapp });
+async function startLogin(email) {
+    const student = await AiStudent.findOne({ email }).select('name').lean();
     if (!student) {
-        throw new AppError('No account found for this number. Please create an account.', 404, ErrorCode.NOT_REGISTERED);
+        throw new AppError('No account found for this email. Please create an account.', 404, ErrorCode.NOT_REGISTERED);
     }
-    return otp.issue(whatsapp, 'LOGIN');
+    return otp.issue(email, 'LOGIN', null, student.name);
 }
 
 /** Step 2 for both flows: verify the code and return a session token. */
-async function verify(whatsapp, code) {
-    const used = await otp.consume(whatsapp, code);
+async function verify(email, code) {
+    const used = await otp.consume(email, code);
 
     let student;
     if (used.purpose === 'REGISTER') {
-        const { name, email, profession } = used.payload || {};
+        const { name, whatsapp, profession } = used.payload || {};
         try {
             student = await AiStudent.create({ name, email, whatsapp, profession });
         } catch (error) {
@@ -44,8 +44,8 @@ async function verify(whatsapp, code) {
         }
         await enrollment.assignToNextBatch(student._id);
     } else {
-        student = await AiStudent.findOne({ whatsapp });
-        if (!student) throw new AppError('No account found for this number.', 404, ErrorCode.NOT_REGISTERED);
+        student = await AiStudent.findOne({ email });
+        if (!student) throw new AppError('No account found for this email.', 404, ErrorCode.NOT_REGISTERED);
     }
     if (student.isBlocked) throw new AppError('Your account has been blocked. Please contact support.', 403, ErrorCode.ACCOUNT_BLOCKED);
 
