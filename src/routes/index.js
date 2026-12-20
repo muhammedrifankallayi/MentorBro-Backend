@@ -14,6 +14,7 @@ const issueRoutes = require('./issue');
 const publicConfigRoutes = require('./publicConfig.routes');
 const aiCourseReviewRoutes = require('./aiCourseReview.routes');
 const employeeRoutes = require('./employee');
+const aiProgramRoutes = require('./aiProgram');
 
 const router = express.Router();
 
@@ -42,6 +43,7 @@ router.use('/whatsapp', whatsappRoutes);
 router.use('/issues', issueRoutes);
 router.use('/public-config', publicConfigRoutes);
 router.use('/ai-course-reviews', aiCourseReviewRoutes);
+router.use('/ai-program', aiProgramRoutes);
 
 module.exports = router;
 

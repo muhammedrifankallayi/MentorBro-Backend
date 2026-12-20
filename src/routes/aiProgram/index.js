@@ -1,0 +1,71 @@
+const express = require('express');
+const validate = require('../../middleware/validate.middleware');
+const { protect, restrictTo } = require('../../middleware/auth.middleware');
+const { protectAiStudent } = require('../../middleware/aiStudentAuth.middleware');
+const v = require('../../validations/aiProgram.validation');
+const student = require('../../controllers/aiProgram/student.controller');
+const admin = require('../../controllers/aiProgram/admin.controller');
+
+/**
+ * AI Master Class (yourmentorbro.com webinar program): /api/v1/ai-program
+ *  - student app (Next.js): OTP login, httpOnly cookie session
+ *  - Super Admin app: /admin/* with the normal admin Bearer token
+ */
+const router = express.Router();
+
+/* ---------------------------------------------------------------- public */
+
+router.post('/auth/register', validate(v.register), student.register);
+router.post('/auth/otp', validate(v.requestOtp), student.requestOtp);
+router.post('/auth/verify', validate(v.verifyOtp), student.verify);
+// signed, expiring link to a locally stored payment proof (development only)
+router.get('/files/:token', admin.servePaymentFile);
+
+/* ---------------------------------------------------------------- Super Admin */
+
+const adminRouter = express.Router();
+adminRouter.use(protect, restrictTo('admin'));
+
+adminRouter.get('/overview', admin.overview);
+
+adminRouter.get('/students', validate(v.listStudents, 'query'), admin.listStudents);
+adminRouter.get('/students/:id', validate(v.idParam, 'params'), admin.getStudent);
+adminRouter.patch('/students/:id', validate(v.idParam, 'params'), validate(v.updateStudent), admin.updateStudent);
+
+adminRouter.get('/payments', validate(v.listPayments, 'query'), admin.listPayments);
+adminRouter.post('/payments/:id/approve', validate(v.idParam, 'params'), admin.approvePayment);
+adminRouter.post('/payments/:id/reject', validate(v.idParam, 'params'), validate(v.rejectPayment), admin.rejectPayment);
+adminRouter.get('/payments/:id/files/:kind', validate(v.fileParams, 'params'), admin.paymentFileLink);
+
+adminRouter.get('/batches', admin.listBatches);
+adminRouter.post('/batches', validate(v.createBatch), admin.createBatch);
+adminRouter.get('/batches/:id', validate(v.idParam, 'params'), admin.getBatch);
+adminRouter.patch('/batches/:id', validate(v.idParam, 'params'), validate(v.updateBatch), admin.updateBatch);
+adminRouter.patch(
+    '/batches/:id/sessions/:sessionId',
+    validate(v.sessionParams, 'params'),
+    validate(v.updateSession),
+    admin.updateSession
+);
+
+router.use('/admin', adminRouter);
+
+/* ---------------------------------------------------------------- student (logged in) */
+
+router.use(protectAiStudent);
+
+router.post('/auth/logout', student.logout);
+router.get('/me', student.me);
+
+router.get('/payments/checkout', student.checkout);
+router.post('/payments', student.uploadPaymentFiles, validate(v.submitPayment), student.submitPayment);
+
+router.get('/portal/sessions', student.sessions);
+router.post('/portal/sessions/:id/join', validate(v.sessionId, 'params'), student.join);
+router.get('/portal/notes', student.notes);
+router.get('/portal/notes/:fileName', student.noteFile);
+router.get('/portal/group', student.group);
+router.get('/portal/certificate', student.certificate);
+router.get('/portal/certificate/download', student.certificateDownload);
+
+module.exports = router;

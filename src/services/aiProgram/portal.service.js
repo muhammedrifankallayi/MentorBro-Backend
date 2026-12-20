@@ -1,0 +1,135 @@
+const crypto = require('crypto');
+const { AiAttendance, AiStudent } = require('../../models/aiProgram');
+const { AppError } = require('../../utils');
+const config = require('../../config');
+const enrollment = require('./enrollment.service');
+const { sessionState } = require('./schedule');
+const { renderCertificatePdf } = require('./certificate.pdf');
+const { toPaymentSummary, toUser, iso } = require('./mappers');
+
+/** Profile + access state; drives the whole home screen. */
+async function me(student) {
+    const current = await enrollment.getCurrent(student);
+    return {
+        user: toUser(student),
+        access: enrollment.accessOf(current),
+        batch: current
+            ? {
+                  id: String(current.batch._id),
+                  title: current.batch.title,
+                  startDate: iso(current.batch.startDate),
+                  endDate: iso(current.batch.endDate),
+              }
+            : null,
+        latestPayment: current?.latestPayment ? toPaymentSummary(current.latestPayment) : null,
+    };
+}
+
+/** All 10 sessions; titles are visible to everyone, recordings only after payment. */
+async function sessions(student) {
+    const current = await enrollment.getCurrent(student);
+    if (!current) return [];
+    const unlocked = current.student.status === 'ACTIVE';
+
+    const attended = new Set(
+        (await AiAttendance.find({ student: student._id, batch: current.batch._id }).distinct('session')).map(String)
+    );
+
+    const now = new Date();
+    return [...current.batch.sessions]
+        .sort((a, b) => a.dayNumber - b.dayNumber)
+        .map((s) => ({
+            id: String(s._id),
+            dayNumber: s.dayNumber,
+            title: s.title,
+            startsAt: iso(s.startsAt),
+            durationMinutes: s.durationMinutes,
+            state: sessionState(s.startsAt, s.durationMinutes, now),
+            unlocked,
+            attended: attended.has(String(s._id)),
+            hasRecording: Boolean(s.recordingUrl),
+            recordingUrl: unlocked ? s.recordingUrl : null,
+        }));
+}
+
+/** Records attendance and returns the meeting link while the session is live. */
+async function join(student, sessionId) {
+    const { batch } = await enrollment.requireActive(student);
+    const session = batch.sessions.id(sessionId);
+    if (!session) throw new AppError('Session not found', 404);
+
+    const state = sessionState(session.startsAt, session.durationMinutes);
+    if (state !== 'LIVE') {
+        throw new AppError(
+            state === 'UPCOMING'
+                ? 'This session has not started yet. You can join 15 minutes before it starts.'
+                : 'This session has ended. Watch the recording in Session History.',
+            409
+        );
+    }
+    if (!session.meetingUrl) {
+        throw new AppError('The meeting link will be shared shortly. Please try again in a minute.', 409);
+    }
+
+    // re-joining is fine: one attendance per session
+    await AiAttendance.updateOne(
+        { student: student._id, session: session._id },
+        { $setOnInsert: { batch: batch._id, joinedAt: new Date() } },
+        { upsert: true }
+    );
+    return { meetingUrl: session.meetingUrl };
+}
+
+async function group(student) {
+    const { batch } = await enrollment.requireActive(student);
+    return { whatsappGroupUrl: batch.whatsappGroupUrl };
+}
+
+async function certificateStatus(student) {
+    const { batch } = await enrollment.requireActive(student);
+    const attended = await AiAttendance.countDocuments({ student: student._id, batch: batch._id });
+    const totalSessions = batch.sessions.length;
+    const required = Math.min(config.aiProgram.certMinSessions, totalSessions);
+    return {
+        eligible: totalSessions > 0 && attended >= required,
+        attended,
+        required,
+        totalSessions,
+        certificateNo: student.certificateNo,
+    };
+}
+
+/** Issues the certificate on first download, then always returns the same one. */
+async function certificatePdf(student) {
+    const status = await certificateStatus(student);
+    if (!status.eligible) {
+        throw new AppError(
+            `Attend at least ${status.required} sessions to unlock your certificate (${status.attended} so far).`,
+            403
+        );
+    }
+    const { batch } = await enrollment.requireActive(student);
+
+    if (!student.certificateNo) {
+        const certificateNo = `MB-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+        await AiStudent.updateOne(
+            { _id: student._id, certificateNo: null },
+            { certificateNo, certificateIssuedAt: new Date() }
+        );
+        const fresh = await AiStudent.findById(student._id).select('certificateNo certificateIssuedAt');
+        student.certificateNo = fresh.certificateNo;
+        student.certificateIssuedAt = fresh.certificateIssuedAt;
+    }
+
+    const pdf = await renderCertificatePdf({
+        studentName: student.name,
+        batchTitle: batch.title,
+        startDate: batch.startDate,
+        endDate: batch.endDate,
+        certificateNo: student.certificateNo,
+        issuedAt: student.certificateIssuedAt,
+    });
+    return { fileName: `MentorBro-Certificate-${student.certificateNo}.pdf`, pdf };
+}
+
+module.exports = { me, sessions, join, group, certificateStatus, certificatePdf };

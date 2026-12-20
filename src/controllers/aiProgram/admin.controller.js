@@ -1,0 +1,111 @@
+const fs = require('fs');
+const jwt = require('jsonwebtoken');
+const config = require('../../config');
+const { AppError, ApiResponse, catchAsync } = require('../../utils');
+const paymentService = require('../../services/aiProgram/payment.service');
+const batchService = require('../../services/aiProgram/batch.service');
+const studentService = require('../../services/aiProgram/student.admin.service');
+const storage = require('../../services/aiProgram/storage');
+
+/* ---------------------------------------------------------------- overview & students */
+
+const overview = catchAsync(async (req, res) => ApiResponse.success(res, await studentService.overview()));
+
+const listStudents = catchAsync(async (req, res) => {
+    const { data, ...pagination } = await studentService.list(req.query);
+    ApiResponse.list(res, data, pagination);
+});
+
+const getStudent = catchAsync(async (req, res) => ApiResponse.success(res, await studentService.detail(req.params.id)));
+
+const updateStudent = catchAsync(async (req, res) =>
+    ApiResponse.success(res, await studentService.update(req.params.id, req.body), 'Student updated')
+);
+
+/* ---------------------------------------------------------------- payments */
+
+const listPayments = catchAsync(async (req, res) => {
+    const { data, ...pagination } = await paymentService.adminList(req.query);
+    ApiResponse.list(res, data, pagination);
+});
+
+const approvePayment = catchAsync(async (req, res) => {
+    await paymentService.approve(req.params.id, req.user._id);
+    ApiResponse.success(res, { ok: true }, 'Payment approved. The student now has full access.');
+});
+
+const rejectPayment = catchAsync(async (req, res) => {
+    await paymentService.reject(req.params.id, req.user._id, req.body.reason);
+    ApiResponse.success(res, { ok: true }, 'Payment rejected');
+});
+
+/** Short-lived token for opening a locally stored file (development without Cloudinary). */
+const FILE_TOKEN_SECONDS = 5 * 60;
+
+/**
+ * Returns a link the admin can open in a new tab: a signed Cloudinary URL
+ * (10 minutes) or, in development, a signed local link (5 minutes).
+ */
+const paymentFileLink = catchAsync(async (req, res) => {
+    const { id, kind } = req.params;
+    const stored = await paymentService.storedFile(id, kind);
+
+    let url = storage.signedUrl(stored);
+    if (!url) {
+        const token = jwt.sign({ purpose: 'ai-payment-file', id, kind }, config.jwt.secret, { expiresIn: FILE_TOKEN_SECONDS });
+        const origin = `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}`;
+        url = `${origin}/api/v1/ai-program/files/${token}`;
+    }
+    ApiResponse.success(res, { url, mimetype: stored.mimetype });
+});
+
+/** Serves a local upload for a valid file token (no login header: opened in a new tab). */
+const servePaymentFile = catchAsync(async (req, res, next) => {
+    let decoded;
+    try {
+        decoded = jwt.verify(req.params.token, config.jwt.secret);
+    } catch {
+        return next(new AppError('This link has expired. Open the file again from Super Admin.', 401));
+    }
+    if (decoded.purpose !== 'ai-payment-file') return next(new AppError('File not found', 404));
+
+    const stored = await paymentService.storedFile(decoded.id, decoded.kind);
+    if (stored.provider !== 'local') return next(new AppError('File not found', 404));
+    res.setHeader('Content-Type', stored.mimetype);
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cache-Control', 'private, no-store');
+    fs.createReadStream(storage.localPath(stored))
+        .on('error', () => next(new AppError('File not found', 404)))
+        .pipe(res);
+});
+
+/* ---------------------------------------------------------------- batches */
+
+const listBatches = catchAsync(async (req, res) => ApiResponse.success(res, await batchService.list()));
+const getBatch = catchAsync(async (req, res) => ApiResponse.success(res, await batchService.get(req.params.id)));
+const createBatch = catchAsync(async (req, res) =>
+    ApiResponse.created(res, await batchService.create(req.body), 'Batch created with its 10 sessions')
+);
+const updateBatch = catchAsync(async (req, res) =>
+    ApiResponse.success(res, await batchService.update(req.params.id, req.body), 'Batch updated')
+);
+const updateSession = catchAsync(async (req, res) =>
+    ApiResponse.success(res, await batchService.updateSession(req.params.id, req.params.sessionId, req.body), 'Session updated')
+);
+
+module.exports = {
+    overview,
+    listStudents,
+    getStudent,
+    updateStudent,
+    listPayments,
+    approvePayment,
+    rejectPayment,
+    paymentFileLink,
+    servePaymentFile,
+    listBatches,
+    getBatch,
+    createBatch,
+    updateBatch,
+    updateSession,
+};

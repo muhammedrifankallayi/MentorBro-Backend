@@ -37,3 +37,5 @@ firebase-service-account.json
 *-service-account.json
 *.pem
 firebasecredential.json
+# AI Master Class uploads saved locally in development (production uses Cloudinary)
+uploads/

@@ -58,4 +58,24 @@ module.exports = {
         apiUrl: process.env.WHAPI_API_URL || 'https://gate.whapi.cloud',
         defaultNumber: process.env.WHAPI_DEFAULT_NUMBER || '120363417698652224@g.us',
     },
+
+    // AI Master Class (yourmentorbro.com webinar program)
+    aiProgram: {
+        /** UPI ID that students pay to (shown as a QR code). */
+        upiVpa: process.env.AI_UPI_VPA || 'mentorbro@upi',
+        upiPayeeName: process.env.AI_UPI_PAYEE_NAME || 'Mentor Bro',
+        /** Sessions a student must attend to unlock the certificate. */
+        certMinSessions: parseInt(process.env.AI_CERT_MIN_SESSIONS) || 8,
+        /**
+         * How OTP codes reach students. 'console' logs the code and returns it to
+         * the app so it fills in by itself: development only, refused in production.
+         */
+        otpDelivery: process.env.AI_OTP_DELIVERY || 'console',
+        /** Folder holding the notes PDFs. */
+        notesDir: process.env.AI_NOTES_DIR || 'assets/ai-program/notes',
+        /** Folder for uploads when Cloudinary is not configured (development). */
+        localUploadsDir: process.env.AI_LOCAL_UPLOADS_DIR || 'uploads/ai-program',
+        sessionCookie: 'mb_ai_session',
+        sessionDays: 30,
+    },
 };
