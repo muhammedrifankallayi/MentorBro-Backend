@@ -28,14 +28,22 @@ function toPaymentSummary(p) {
 
 /** Reviewer shown as a session's teacher. */
 function toTeacher(r) {
-    return { id: String(r._id), name: r.fullName || r.username, username: r.username, email: r.email ?? null };
+    return {
+        id: String(r._id),
+        name: r.fullName || r.username,
+        username: r.username,
+        email: r.email ?? null,
+        meetLink: r.googleMeetLink || null,
+    };
 }
 
 /** `mentor` populated → { id, name }; not populated (or teacher deleted) → id only / null. */
 function toMentor(m) {
     if (!m) return null;
-    if (m._id && (m.fullName !== undefined || m.username !== undefined)) return { id: String(m._id), name: m.fullName || m.username };
-    return { id: String(m), name: null };
+    if (m._id && (m.fullName !== undefined || m.username !== undefined)) {
+        return { id: String(m._id), name: m.fullName || m.username, meetLink: m.googleMeetLink || null };
+    }
+    return { id: String(m), name: null, meetLink: null };
 }
 
 function toSession(s) {

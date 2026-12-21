@@ -58,8 +58,11 @@ async function sessions(student) {
 /** Records attendance and returns the meeting link while the session is live. */
 async function join(student, sessionId) {
     const { batch } = await enrollment.requireActive(student);
+    await batch.populate('sessions.mentor', 'googleMeetLink');
     const session = batch.sessions.id(sessionId);
     if (!session) throw new AppError('Session not found', 404);
+    // the session's own link, else the teacher's Google Meet link
+    const meetingUrl = session.meetingUrl || session.mentor?.googleMeetLink || null;
 
     const state = sessionState(session.startsAt, session.durationMinutes);
     if (state !== 'LIVE') {
@@ -70,7 +73,7 @@ async function join(student, sessionId) {
             409
         );
     }
-    if (!session.meetingUrl) {
+    if (!meetingUrl) {
         throw new AppError('The meeting link will be shared shortly. Please try again in a minute.', 409);
     }
 
@@ -80,7 +83,7 @@ async function join(student, sessionId) {
         { $setOnInsert: { batch: batch._id, joinedAt: new Date() } },
         { upsert: true }
     );
-    return { meetingUrl: session.meetingUrl };
+    return { meetingUrl };
 }
 
 async function group(student) {

@@ -3,7 +3,7 @@ const Reviewer = require('../../models/reviewer.model');
 const { AppError } = require('../../utils');
 const { toBatchDetail, toBatchSummary, toSession, toTeacher } = require('./mappers');
 
-const MENTOR_FIELDS = 'fullName username email';
+const MENTOR_FIELDS = 'fullName username email googleMeetLink';
 
 /**
  * OPEN batches whose start time has passed are LIVE: nobody new can join them.

@@ -103,6 +103,17 @@ const getById = async (reviewerId) => {
     return reviewer;
 };
 
+const MEET_LINK = /^https:\/\/\S+$/;
+
+/** Optional text fields an admin may clear: "" / null → removed from the document (email/mobile are unique+sparse). */
+const CLEARABLE = ['email', 'mobileNo', 'address', 'currentCompany', 'googleMeetLink'];
+
+function checkMeetLink(link) {
+    if (link && !MEET_LINK.test(String(link).trim())) {
+        throw new AppError('Meeting link must be a full https:// link, e.g. https://meet.google.com/abc-defg-hij', 400);
+    }
+}
+
 /**
  * Create a new reviewer by admin with auto-generated password
  * @param {Object} reviewerData - Reviewer data (without password)
@@ -118,8 +129,12 @@ const createReviewerByAdmin = async (reviewerData, loginUrl = null) => {
         address,
         teachingPrograms,
         totalExperience,
-        currentCompany
+        currentCompany,
+        googleMeetLink,
+        isActive,
+        isVerified
     } = reviewerData;
+    checkMeetLink(googleMeetLink);
 
     // Validate required fields - only username is required
     if (!username) {
@@ -162,12 +177,16 @@ const createReviewerByAdmin = async (reviewerData, loginUrl = null) => {
         fullName, // Will be set to username by pre-save hook if not provided
         username,
         password: generatedPassword, // Will be hashed by the model pre-save hook
-        email,
-        mobileNo,
-        address,
+        email: email || undefined,
+        mobileNo: mobileNo || undefined,
+        address: address || undefined,
         teachingPrograms: teachingPrograms || [],
         totalExperience: totalExperience || 0,
-        currentCompany,
+        currentCompany: currentCompany || undefined,
+        googleMeetLink: googleMeetLink ? String(googleMeetLink).trim() : undefined,
+        isActive: isActive !== undefined ? Boolean(isActive) : true,
+        // created by an admin, so verified unless the admin says otherwise
+        isVerified: isVerified !== undefined ? Boolean(isVerified) : true,
     });
 
     // Send credentials email
@@ -313,8 +332,19 @@ const getReviewerById = async (reviewerId) => {
  * @returns {Object} Updated reviewer
  */
 const updateReviewer = async (reviewerId, updateData) => {
-    // Don't allow password updates through this endpoint
-    delete updateData.password;
+    // Don't allow password / reset-token updates through this endpoint
+    for (const k of ['password', 'passwordChangedAt', 'passwordResetToken', 'passwordResetExpires', '_id']) delete updateData[k];
+    checkMeetLink(updateData.googleMeetLink);
+    if (typeof updateData.googleMeetLink === 'string') updateData.googleMeetLink = updateData.googleMeetLink.trim();
+
+    // cleared optional fields are removed (not saved as "") so unique email/mobile never clash on blanks
+    const unset = {};
+    for (const k of CLEARABLE) {
+        if (k in updateData && (updateData[k] === '' || updateData[k] === null)) {
+            unset[k] = 1;
+            delete updateData[k];
+        }
+    }
 
     // If teachingProgramIds is provided, validate and update
     if (updateData.teachingProgramIds) {
@@ -366,7 +396,7 @@ const updateReviewer = async (reviewerId, updateData) => {
 
     const reviewer = await Reviewer.findByIdAndUpdate(
         reviewerId,
-        updateData,
+        Object.keys(unset).length ? { ...updateData, $unset: unset } : updateData,
         { new: true, runValidators: true }
     )
         .select('-password')
