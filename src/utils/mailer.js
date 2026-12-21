@@ -1,4 +1,5 @@
 const SibApiV3Sdk = require('sib-api-v3-sdk');
+const nodemailer = require('nodemailer');
 const logger = require('./logger');
 const SystemConfig = require('../models/systemConfig.model');
 
@@ -44,6 +45,60 @@ const getBrevoConfig = async () => {
  * @returns {Promise<Object>} Result with success status
  */
 const sendEmail = async (options) => {
+  const provider = (process.env.MAIL_PROVIDER || 'brevo').toLowerCase();
+  if (provider === 'smtp') return sendEmailSmtp(options);
+  if (provider !== 'brevo') throw new Error(`Unknown MAIL_PROVIDER "${provider}" (use "smtp" or "brevo")`);
+  return sendEmailBrevo(options);
+};
+
+/**
+ * SMTP transport via Nodemailer (MAIL_PROVIDER=smtp).
+ * Needs EMAIL_HOST, EMAIL_PORT, EMAIL_SECURE, EMAIL_USER, EMAIL_PASSWORD.
+ * Created once and reused (pooled connection).
+ */
+let smtpTransport = null;
+const getSmtpTransport = () => {
+  if (smtpTransport) return smtpTransport;
+  const { EMAIL_HOST, EMAIL_PORT, EMAIL_SECURE, EMAIL_USER, EMAIL_PASSWORD } = process.env;
+  if (!EMAIL_HOST || !EMAIL_USER || !EMAIL_PASSWORD) {
+    throw new Error('SMTP not configured. Set EMAIL_HOST, EMAIL_USER and EMAIL_PASSWORD.');
+  }
+  const port = parseInt(EMAIL_PORT, 10) || 587;
+  smtpTransport = nodemailer.createTransport({
+    host: EMAIL_HOST,
+    port,
+    secure: EMAIL_SECURE ? EMAIL_SECURE === 'true' : port === 465,
+    auth: { user: EMAIL_USER, pass: EMAIL_PASSWORD },
+    pool: true,
+    tls: { rejectUnauthorized: process.env.EMAIL_TLS_REJECT_UNAUTHORIZED !== 'false' },
+  });
+  return smtpTransport;
+};
+
+const sendEmailSmtp = async (options) => {
+  try {
+    const transport = getSmtpTransport();
+    // Gmail and most providers require the From address to be the login (or a verified alias)
+    const fromAddress = process.env.EMAIL_FROM_ADDRESS || process.env.EMAIL_USER;
+    const fromName = process.env.EMAIL_FROM_NAME || 'MentorBro';
+
+    logger.info(`Sending email (SMTP) to ${options.to} from ${fromAddress}...`);
+    const info = await transport.sendMail({
+      from: { name: fromName, address: fromAddress },
+      to: options.toName ? { name: options.toName, address: options.to } : options.to,
+      subject: options.subject,
+      html: options.html,
+      text: options.text,
+    });
+    logger.info(`Email sent successfully to ${options.to}. Message ID: ${info.messageId}`);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    logger.error(`Failed to send email via SMTP: ${error.message}`);
+    throw new Error(`Email sending failed: ${error.message}`);
+  }
+};
+
+const sendEmailBrevo = async (options) => {
   try {
     const brevoConfig = await getBrevoConfig();
 
