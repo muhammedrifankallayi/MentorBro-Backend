@@ -2,9 +2,15 @@ const { AiBatch, AiPayment, AiStudent } = require('../../models/aiProgram');
 const { AppError } = require('../../utils');
 const { ErrorCode } = require('./constants');
 
-/** Earliest OPEN batch that hasn't ended and still has seats, or null. */
+/** A batch is closed to new students once it is LIVE/over or its start time has passed. */
+function hasStarted(batch, now = new Date()) {
+    return batch.status !== 'OPEN' && batch.status !== 'DRAFT' ? true : batch.startDate <= now;
+}
+
+/** Earliest OPEN batch that has not started yet and still has seats, or null. */
 async function findNextOpenBatch() {
-    const candidates = await AiBatch.find({ status: 'OPEN', endDate: { $gt: new Date() } })
+    const now = new Date();
+    const candidates = await AiBatch.find({ status: 'OPEN', startDate: { $gt: now } })
         .sort({ startDate: 1 })
         .select('_id seatLimit');
     for (const batch of candidates) {
@@ -23,9 +29,10 @@ async function assignToNextBatch(studentId) {
 }
 
 /**
- * The student's current batch + latest payment for it. Students who registered
- * while no batch was open, or whose unpaid batch has ended, are moved to the
- * next open batch.
+ * The student's current batch + latest payment for it.
+ * Students who registered while no batch was open, or who had not paid when their
+ * batch started, are moved to the next open batch (one that has not started yet).
+ * A student whose payment is waiting for review keeps their batch: the admin decides.
  * @returns {Promise<{student, batch, latestPayment} | null>} null when no batch is available
  */
 async function getCurrent(student) {
@@ -34,12 +41,19 @@ async function getCurrent(student) {
         ? await AiPayment.findOne({ student: student._id, batch: batch._id }).sort({ createdAt: -1 })
         : null;
 
-    const unpaidAndOver =
-        batch && student.status === 'PENDING' && batch.endDate <= new Date() && latestPayment?.status !== 'SUBMITTED';
+    const unpaidAndStarted =
+        batch && student.status === 'PENDING' && latestPayment?.status !== 'SUBMITTED' && hasStarted(batch);
 
-    if (!batch || unpaidAndOver) {
+    if (!batch || unpaidAndStarted) {
         const nextId = await assignToNextBatch(student._id);
-        if (!nextId) return null;
+        if (!nextId) {
+            // nothing open: leave the started batch so the student isn't shown its sessions
+            if (batch) {
+                await AiStudent.updateOne({ _id: student._id }, { batch: null });
+                student.batch = null;
+            }
+            return null;
+        }
         student.batch = nextId;
         student.status = 'PENDING';
         student.activatedAt = null;
@@ -66,4 +80,4 @@ async function requireActive(student) {
     return current;
 }
 
-module.exports = { findNextOpenBatch, assignToNextBatch, getCurrent, accessOf, requireActive };
+module.exports = { hasStarted, findNextOpenBatch, assignToNextBatch, getCurrent, accessOf, requireActive };

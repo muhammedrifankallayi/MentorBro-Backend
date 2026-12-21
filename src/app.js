@@ -16,6 +16,9 @@ const config = require('./config');
 
 const app = express();
 
+// Behind one reverse proxy (nginx): use its X-Forwarded-For so req.ip (and rate limiting) see the real client IP
+app.set('trust proxy', 1);
+
 // ============================================
 // SECURITY MIDDLEWARE
 // ============================================

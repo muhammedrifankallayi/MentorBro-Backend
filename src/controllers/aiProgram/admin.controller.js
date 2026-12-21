@@ -84,11 +84,21 @@ const servePaymentFile = catchAsync(async (req, res, next) => {
 const listBatches = catchAsync(async (req, res) => ApiResponse.success(res, await batchService.list()));
 const getBatch = catchAsync(async (req, res) => ApiResponse.success(res, await batchService.get(req.params.id)));
 const createBatch = catchAsync(async (req, res) =>
-    ApiResponse.created(res, await batchService.create(req.body), 'Batch created with its 10 sessions')
+    ApiResponse.created(res, await batchService.create(req.body), 'Batch created. Add its sessions next.')
 );
 const updateBatch = catchAsync(async (req, res) =>
     ApiResponse.success(res, await batchService.update(req.params.id, req.body), 'Batch updated')
 );
+const startBatch = catchAsync(async (req, res) =>
+    ApiResponse.success(res, await batchService.start(req.params.id), 'Batch started')
+);
+const addSession = catchAsync(async (req, res) =>
+    ApiResponse.created(res, await batchService.addSession(req.params.id, req.body), 'Session added')
+);
+const removeSession = catchAsync(async (req, res) =>
+    ApiResponse.success(res, await batchService.removeSession(req.params.id, req.params.sessionId), 'Session deleted')
+);
+const listTeachers = catchAsync(async (req, res) => ApiResponse.success(res, await batchService.teachers()));
 const updateSession = catchAsync(async (req, res) =>
     ApiResponse.success(res, await batchService.updateSession(req.params.id, req.params.sessionId, req.body), 'Session updated')
 );
@@ -107,5 +117,9 @@ module.exports = {
     getBatch,
     createBatch,
     updateBatch,
+    startBatch,
+    addSession,
     updateSession,
+    removeSession,
+    listTeachers,
 };

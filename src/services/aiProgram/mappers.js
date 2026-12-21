@@ -26,6 +26,18 @@ function toPaymentSummary(p) {
     };
 }
 
+/** Reviewer shown as a session's teacher. */
+function toTeacher(r) {
+    return { id: String(r._id), name: r.fullName || r.username, username: r.username, email: r.email ?? null };
+}
+
+/** `mentor` populated → { id, name }; not populated (or teacher deleted) → id only / null. */
+function toMentor(m) {
+    if (!m) return null;
+    if (m._id && (m.fullName !== undefined || m.username !== undefined)) return { id: String(m._id), name: m.fullName || m.username };
+    return { id: String(m), name: null };
+}
+
 function toSession(s) {
     return {
         id: String(s._id),
@@ -33,6 +45,8 @@ function toSession(s) {
         title: s.title,
         startsAt: iso(s.startsAt),
         durationMinutes: s.durationMinutes,
+        mentor: toMentor(s.mentor),
+        learningPoints: s.learningPoints || [],
         meetingUrl: s.meetingUrl,
         recordingUrl: s.recordingUrl,
     };
@@ -46,6 +60,9 @@ function toBatchSummary(b, seatsTaken = 0) {
         status: b.status,
         startDate: iso(b.startDate),
         endDate: iso(b.endDate),
+        startedAt: iso(b.startedAt),
+        /** True while new students are put in this batch. */
+        acceptingStudents: b.status === 'OPEN' && new Date(b.startDate) > new Date(),
         seatLimit: b.seatLimit,
         seatsTaken,
         whatsappGroupUrl: b.whatsappGroupUrl,
@@ -73,4 +90,4 @@ function toAdminPaymentRow(p) {
     };
 }
 
-module.exports = { iso, toUser, toPaymentSummary, toSession, toBatchSummary, toBatchDetail, toAdminPaymentRow };
+module.exports = { iso, toUser, toPaymentSummary, toTeacher, toMentor, toSession, toBatchSummary, toBatchDetail, toAdminPaymentRow };

@@ -1,7 +1,19 @@
-const { AiBatch, AiStudent } = require('../../models/aiProgram');
+const { AiAttendance, AiBatch, AiStudent } = require('../../models/aiProgram');
+const Reviewer = require('../../models/reviewer.model');
 const { AppError } = require('../../utils');
-const { planSessions } = require('./schedule');
-const { toBatchDetail, toBatchSummary, toSession } = require('./mappers');
+const { toBatchDetail, toBatchSummary, toSession, toTeacher } = require('./mappers');
+
+const MENTOR_FIELDS = 'fullName username email';
+
+/**
+ * OPEN batches whose start time has passed are LIVE: nobody new can join them.
+ * Called before anything reads batch status, so no cron job is needed.
+ */
+async function promoteStarted(now = new Date()) {
+    await AiBatch.updateMany({ status: 'OPEN', startDate: { $lte: now } }, [
+        { $set: { status: 'LIVE', startedAt: { $ifNull: ['$startedAt', '$startDate'] } } },
+    ]);
+}
 
 /** Paid (ACTIVE) students per batch id. */
 async function seatCounts(batchIds) {
@@ -12,23 +24,49 @@ async function seatCounts(batchIds) {
     return new Map(rows.map((r) => [String(r._id), r.count]));
 }
 
+async function findBatch(id) {
+    const batch = await AiBatch.findById(id).populate('sessions.mentor', MENTOR_FIELDS);
+    if (!batch) throw new AppError('Batch not found', 404);
+    return batch;
+}
+
+async function detail(batch) {
+    const counts = await seatCounts([batch._id]);
+    return toBatchDetail(batch, counts.get(String(batch._id)) || 0);
+}
+
+/** dayNumber follows start time; endDate = end of the last session (or startDate). */
+function normaliseSessions(batch) {
+    batch.sessions.sort((a, b) => a.startsAt - b.startsAt);
+    batch.sessions.forEach((s, i) => {
+        s.dayNumber = i + 1;
+    });
+    const ends = batch.sessions.map((s) => s.startsAt.getTime() + s.durationMinutes * 60000);
+    batch.endDate = new Date(Math.max(batch.startDate.getTime(), ...ends));
+}
+
+async function assertMentor(mentorId) {
+    if (!mentorId) return;
+    if (!(await Reviewer.exists({ _id: mentorId }))) throw new AppError('Teacher not found', 404);
+}
+
 async function list() {
+    await promoteStarted();
     const batches = await AiBatch.find().sort({ startDate: -1 });
     const counts = await seatCounts(batches.map((b) => b._id));
     return batches.map((b) => toBatchSummary(b, counts.get(String(b._id)) || 0));
 }
 
 async function get(id) {
-    const batch = await AiBatch.findById(id);
-    if (!batch) throw new AppError('Batch not found', 404);
-    const counts = await seatCounts([batch._id]);
-    return toBatchDetail(batch, counts.get(String(batch._id)) || 0);
+    await promoteStarted();
+    return detail(await findBatch(id));
 }
 
-/** Creates the batch together with its 10 daily sessions. */
+/** Creates an empty batch; the admin adds sessions afterwards. */
 async function create(input) {
-    const sessions = planSessions(new Date(input.startDate), input.dailyStartTime, input.sessionDurationMinutes);
-    const last = sessions[sessions.length - 1];
+    if (input.status === 'OPEN' && new Date(input.startDate) <= new Date()) {
+        throw new AppError('The start date must be in the future for an OPEN batch.', 400);
+    }
     try {
         const batch = await AiBatch.create({
             slug: input.slug,
@@ -36,9 +74,9 @@ async function create(input) {
             status: input.status,
             seatLimit: input.seatLimit,
             whatsappGroupUrl: input.whatsappGroupUrl || null,
-            startDate: sessions[0].startsAt,
-            endDate: new Date(last.startsAt.getTime() + last.durationMinutes * 60000),
-            sessions,
+            startDate: input.startDate,
+            endDate: input.startDate,
+            sessions: [],
         });
         return toBatchDetail(batch, 0);
     } catch (error) {
@@ -48,22 +86,96 @@ async function create(input) {
 }
 
 async function update(id, input) {
-    const batch = await AiBatch.findByIdAndUpdate(id, input, { new: true, runValidators: true });
-    if (!batch) throw new AppError('Batch not found', 404);
-    const counts = await seatCounts([batch._id]);
-    return toBatchSummary(batch, counts.get(String(batch._id)) || 0);
+    const batch = await findBatch(id);
+    if (input.startDate !== undefined) {
+        if (batch.startedAt || ['LIVE', 'COMPLETED', 'CANCELLED'].includes(batch.status)) {
+            throw new AppError('This batch has already started; its start date cannot change.', 409);
+        }
+        batch.startDate = input.startDate;
+    }
+    for (const k of ['title', 'seatLimit', 'whatsappGroupUrl', 'status']) {
+        if (input[k] !== undefined) batch[k] = input[k];
+    }
+    if (batch.status === 'OPEN' && batch.startDate <= new Date()) {
+        throw new AppError('Set a future start date to keep this batch OPEN, or press Start to begin it now.', 400);
+    }
+    if (batch.status === 'LIVE' && !batch.startedAt) batch.startedAt = new Date();
+    normaliseSessions(batch);
+    await batch.save();
+    return detail(batch);
 }
 
-/** Zoom/Meet link before a session, YouTube recording link after it. */
+/**
+ * "Start now": the batch goes LIVE immediately and stops taking new students.
+ * Unpaid students in it are moved to the next open batch when they next open the app.
+ */
+async function start(id) {
+    await promoteStarted();
+    const batch = await findBatch(id);
+    if (!['DRAFT', 'OPEN'].includes(batch.status)) {
+        throw new AppError(`This batch is already ${batch.status.toLowerCase()}.`, 409);
+    }
+    const now = new Date();
+    batch.status = 'LIVE';
+    batch.startedAt = now;
+    if (batch.startDate > now) batch.startDate = now;
+    normaliseSessions(batch);
+    await batch.save();
+    return detail(batch);
+}
+
+async function addSession(batchId, input) {
+    await assertMentor(input.mentor);
+    const batch = await findBatch(batchId);
+    batch.sessions.push({
+        dayNumber: batch.sessions.length + 1,
+        title: input.title,
+        startsAt: input.startsAt,
+        durationMinutes: input.durationMinutes,
+        mentor: input.mentor || null,
+        learningPoints: input.learningPoints || [],
+        meetingUrl: input.meetingUrl || null,
+        recordingUrl: input.recordingUrl || null,
+    });
+    normaliseSessions(batch);
+    await batch.save();
+    await batch.populate('sessions.mentor', MENTOR_FIELDS);
+    return detail(batch);
+}
+
 async function updateSession(batchId, sessionId, input) {
-    const set = Object.fromEntries(Object.entries(input).map(([k, v]) => [`sessions.$.${k}`, v]));
-    const batch = await AiBatch.findOneAndUpdate(
-        { _id: batchId, 'sessions._id': sessionId },
-        { $set: set },
-        { new: true, runValidators: true }
-    );
-    if (!batch) throw new AppError('Session not found', 404);
+    if (input.mentor !== undefined) await assertMentor(input.mentor);
+    const batch = await findBatch(batchId);
+    const session = batch.sessions.id(sessionId);
+    if (!session) throw new AppError('Session not found', 404);
+    for (const k of ['title', 'startsAt', 'durationMinutes', 'mentor', 'learningPoints', 'meetingUrl', 'recordingUrl']) {
+        if (input[k] !== undefined) session[k] = input[k];
+    }
+    normaliseSessions(batch);
+    await batch.save();
+    await batch.populate('sessions.mentor', MENTOR_FIELDS);
     return toSession(batch.sessions.id(sessionId));
 }
 
-module.exports = { list, get, create, update, updateSession };
+async function removeSession(batchId, sessionId) {
+    const batch = await findBatch(batchId);
+    const session = batch.sessions.id(sessionId);
+    if (!session) throw new AppError('Session not found', 404);
+    if (await AiAttendance.exists({ session: session._id })) {
+        throw new AppError('Students have already joined this session, so it cannot be deleted.', 409);
+    }
+    session.deleteOne();
+    normaliseSessions(batch);
+    await batch.save();
+    return detail(batch);
+}
+
+/** Reviewers that can be picked as a session's teacher. */
+async function teachers() {
+    const rows = await Reviewer.find({ isActive: { $ne: false } })
+        .select(MENTOR_FIELDS)
+        .sort({ fullName: 1, username: 1 });
+    return rows.map(toTeacher);
+}
+
+module.exports = { promoteStarted, list, get, create, update, start, addSession, updateSession, removeSession, teachers };

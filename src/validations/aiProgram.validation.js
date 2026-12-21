@@ -101,21 +101,16 @@ const createBatch = Joi.object({
         .pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
         .required()
         .messages({ 'string.pattern.base': 'Slug: use lowercase letters, numbers and dashes' }),
-    /** Day 1 of the program, e.g. "2027-01-01". */
-    startDate: Joi.date().required(),
-    /** Daily webinar start time in IST, 24h "HH:mm". */
-    dailyStartTime: Joi.string()
-        .pattern(/^([01]\d|2[0-3]):[0-5]\d$/)
-        .required()
-        .messages({ 'string.pattern.base': 'Daily start time: use HH:mm (24 hour)' }),
-    sessionDurationMinutes: Joi.number().integer().min(15).max(480).default(90),
+    /** Date and time the batch starts (ISO); joining closes then. */
+    startDate: Joi.date().iso().required(),
     seatLimit: Joi.number().integer().min(1).max(10000).default(500),
     whatsappGroupUrl: nullableUrl,
-    status: batchStatus.default('DRAFT'),
+    status: Joi.string().valid('DRAFT', 'OPEN').default('OPEN'),
 });
 
 const updateBatch = Joi.object({
     title: Joi.string().trim().min(3).max(120),
+    startDate: Joi.date().iso(),
     seatLimit: Joi.number().integer().min(1).max(10000),
     whatsappGroupUrl: url.allow(null, ''),
     status: batchStatus,
@@ -127,17 +122,31 @@ const updateBatch = Joi.object({
         return value;
     });
 
-const updateSession = Joi.object({
+const sessionFields = {
     title: Joi.string().trim().min(2).max(120),
+    startsAt: Joi.date().iso(),
+    durationMinutes: Joi.number().integer().min(15).max(480),
+    /** Reviewer id; null = no teacher yet. */
+    mentor: objectId.allow(null, ''),
+    learningPoints: Joi.array().items(Joi.string().trim().min(1).max(200)).max(20),
     meetingUrl: url.allow(null, ''),
     recordingUrl: url.allow(null, ''),
-})
-    .min(1)
-    .custom((value) => {
-        // empty string clears a link
-        for (const k of ['meetingUrl', 'recordingUrl']) if (value[k] === '') value[k] = null;
-        return value;
-    });
+};
+
+/** empty strings clear links / teacher */
+const clearEmpty = (value) => {
+    for (const k of ['meetingUrl', 'recordingUrl', 'mentor']) if (value[k] === '') value[k] = null;
+    return value;
+};
+
+const createSession = Joi.object({
+    ...sessionFields,
+    title: sessionFields.title.required(),
+    startsAt: sessionFields.startsAt.required(),
+    durationMinutes: sessionFields.durationMinutes.default(90),
+}).custom(clearEmpty);
+
+const updateSession = Joi.object(sessionFields).min(1).custom(clearEmpty);
 
 module.exports = {
     register,
@@ -154,5 +163,6 @@ module.exports = {
     updateStudent,
     createBatch,
     updateBatch,
+    createSession,
     updateSession,
 };

@@ -5,7 +5,7 @@ const config = require('../../config');
 const enrollment = require('./enrollment.service');
 const { sessionState } = require('./schedule');
 const { renderCertificatePdf } = require('./certificate.pdf');
-const { toPaymentSummary, toUser, iso } = require('./mappers');
+const { toPaymentSummary, toUser, toMentor, iso } = require('./mappers');
 
 /** Profile + access state; drives the whole home screen. */
 async function me(student) {
@@ -25,10 +25,11 @@ async function me(student) {
     };
 }
 
-/** All 10 sessions; titles are visible to everyone, recordings only after payment. */
+/** The batch's sessions; titles, teacher and learning points are visible to everyone, recordings only after payment. */
 async function sessions(student) {
     const current = await enrollment.getCurrent(student);
     if (!current) return [];
+    await current.batch.populate('sessions.mentor', 'fullName username');
     const unlocked = current.student.status === 'ACTIVE';
 
     const attended = new Set(
@@ -44,6 +45,8 @@ async function sessions(student) {
             title: s.title,
             startsAt: iso(s.startsAt),
             durationMinutes: s.durationMinutes,
+            mentor: toMentor(s.mentor)?.name ?? null,
+            learningPoints: s.learningPoints || [],
             state: sessionState(s.startsAt, s.durationMinutes, now),
             unlocked,
             attended: attended.has(String(s._id)),

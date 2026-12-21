@@ -41,12 +41,16 @@ adminRouter.get('/batches', admin.listBatches);
 adminRouter.post('/batches', validate(v.createBatch), admin.createBatch);
 adminRouter.get('/batches/:id', validate(v.idParam, 'params'), admin.getBatch);
 adminRouter.patch('/batches/:id', validate(v.idParam, 'params'), validate(v.updateBatch), admin.updateBatch);
+adminRouter.post('/batches/:id/start', validate(v.idParam, 'params'), admin.startBatch);
+adminRouter.post('/batches/:id/sessions', validate(v.idParam, 'params'), validate(v.createSession), admin.addSession);
 adminRouter.patch(
     '/batches/:id/sessions/:sessionId',
     validate(v.sessionParams, 'params'),
     validate(v.updateSession),
     admin.updateSession
 );
+adminRouter.delete('/batches/:id/sessions/:sessionId', validate(v.sessionParams, 'params'), admin.removeSession);
+adminRouter.get('/teachers', admin.listTeachers);
 
 router.use('/admin', adminRouter);
 
