@@ -3,7 +3,7 @@ const { AppError } = require('../../utils');
 const config = require('../../config');
 const enrollment = require('./enrollment.service');
 const storage = require('./storage');
-const { ErrorCode, PLANS, VERIFICATION_SLA_HOURS } = require('./constants');
+const { ErrorCode, PLANS, OFFERED_PLANS, VERIFICATION_SLA_HOURS } = require('./constants');
 const { toAdminPaymentRow, toPaymentSummary } = require('./mappers');
 
 const noBatch = () =>
@@ -14,7 +14,7 @@ async function checkout(student) {
     const current = await enrollment.getCurrent(student);
     if (!current) throw noBatch();
     return {
-        plans: Object.values(PLANS),
+        plans: OFFERED_PLANS.map((id) => PLANS[id]),
         upi: { vpa: config.aiProgram.upiVpa, payeeName: config.aiProgram.upiPayeeName },
         batchTitle: current.batch.title,
         verificationSlaHours: VERIFICATION_SLA_HOURS,
@@ -35,6 +35,7 @@ async function submit(student, { plan: planId, utr }, files) {
         );
     }
 
+    if (!OFFERED_PLANS.includes(planId)) throw new AppError('This plan is no longer available. Please choose the student plan.', 400);
     const plan = PLANS[planId];
     const screenshot = files.screenshot?.[0];
     const collegeId = files.collegeId?.[0];

@@ -25,6 +25,8 @@ const PLANS = {
     PROFESSIONAL: { id: 'PROFESSIONAL', label: 'Working Professional', mrp: 400000, price: 149900, requiresCollegeId: false },
     STUDENT: { id: 'STUDENT', label: 'Student', mrp: 400000, price: 109900, requiresCollegeId: true },
 };
+/** Plans students can buy now. PROFESSIONAL stays in PLANS so older payments still show correctly. */
+const OFFERED_PLANS = ['STUDENT'];
 
 const VERIFICATION_SLA_HOURS = 6;
 const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
@@ -51,6 +53,7 @@ module.exports = {
     CURRICULUM,
     PROFESSIONS,
     PLANS,
+    OFFERED_PLANS,
     VERIFICATION_SLA_HOURS,
     UPLOAD_MAX_BYTES,
     UPLOAD_MIME_TYPES,
