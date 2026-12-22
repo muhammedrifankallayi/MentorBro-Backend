@@ -21,7 +21,7 @@ async function checkout(student) {
     };
 }
 
-/** Student submits UPI proof: plan, utr, screenshot and (student plan) college ID. */
+/** Student submits UPI proof: plan, utr, screenshot (and a college ID only if a plan requires one). */
 async function submit(student, { plan: planId, utr }, files) {
     const current = await enrollment.getCurrent(student);
     if (!current) throw noBatch();
@@ -35,14 +35,14 @@ async function submit(student, { plan: planId, utr }, files) {
         );
     }
 
-    if (!OFFERED_PLANS.includes(planId)) throw new AppError('This plan is no longer available. Please choose the student plan.', 400);
+    if (!OFFERED_PLANS.includes(planId)) throw new AppError('This plan is no longer available. Please refresh the page and pay again.', 400);
     const plan = PLANS[planId];
     const screenshot = files.screenshot?.[0];
     const collegeId = files.collegeId?.[0];
     if (!screenshot) throw new AppError('Upload the payment screenshot', 400);
     storage.assertRealFileType(screenshot, 'Payment screenshot');
     if (plan.requiresCollegeId) {
-        if (!collegeId) throw new AppError('Upload your college ID for the student plan', 400);
+        if (!collegeId) throw new AppError('Upload your college ID', 400);
         storage.assertRealFileType(collegeId, 'College ID');
     }
 

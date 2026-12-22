@@ -23,7 +23,8 @@ const PROFESSIONS = ['Student', 'Working Professional', 'Freelancer', 'Business 
 /** Amounts in paise. */
 const PLANS = {
     PROFESSIONAL: { id: 'PROFESSIONAL', label: 'Working Professional', mrp: 400000, price: 149900, requiresCollegeId: false },
-    STUDENT: { id: 'STUDENT', label: 'Student', mrp: 400000, price: 109900, requiresCollegeId: true },
+    /** The one plan on sale (id kept as STUDENT for existing payments). */
+    STUDENT: { id: 'STUDENT', label: 'AI Master Class', mrp: 400000, price: 109900, requiresCollegeId: false },
 };
 /** Plans students can buy now. PROFESSIONAL stays in PLANS so older payments still show correctly. */
 const OFFERED_PLANS = ['STUDENT'];
