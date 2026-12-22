@@ -57,6 +57,9 @@ function toSession(s) {
         learningPoints: s.learningPoints || [],
         meetingUrl: s.meetingUrl,
         recordingUrl: s.recordingUrl,
+        notesUrl: s.notesUrl || null,
+        completed: Boolean(s.completedAt),
+        completedAt: iso(s.completedAt),
     };
 }
 

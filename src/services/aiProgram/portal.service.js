@@ -52,6 +52,10 @@ async function sessions(student) {
             attended: attended.has(String(s._id)),
             hasRecording: Boolean(s.recordingUrl),
             recordingUrl: unlocked ? s.recordingUrl : null,
+            completed: Boolean(s.completedAt),
+            hasNotes: Boolean(s.notesUrl),
+            // notes open only for paid students, and only after the admin marks the session completed
+            notesUrl: unlocked && s.completedAt ? s.notesUrl || null : null,
         }));
 }
 

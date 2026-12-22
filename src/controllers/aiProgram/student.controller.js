@@ -58,8 +58,13 @@ const notes = catchAsync(async (req, res) => {
 });
 
 const noteFile = catchAsync(async (req, res) => {
-    await enrollment.requireActive(req.aiStudent);
+    const { batch } = await enrollment.requireActive(req.aiStudent);
     const filePath = await notesService.resolveFile(req.params.fileName);
+    // a day's PDF opens only once that day's session is marked completed
+    const { dayNumber } = notesService.parseNoteFileName(req.params.fileName);
+    if (dayNumber && !batch.sessions.some((s) => s.dayNumber === dayNumber && s.completedAt)) {
+        throw new AppError('These notes unlock after the session is completed.', 403);
+    }
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(req.params.fileName)}"`);
     res.setHeader('Cache-Control', 'private, no-store');

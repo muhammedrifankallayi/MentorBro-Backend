@@ -131,11 +131,14 @@ const sessionFields = {
     learningPoints: Joi.array().items(Joi.string().trim().min(1).max(200)).max(20),
     meetingUrl: url.allow(null, ''),
     recordingUrl: url.allow(null, ''),
+    notesUrl: url.allow(null, ''),
+    /** true = mark completed (unlocks notes), false = undo */
+    completed: Joi.boolean(),
 };
 
 /** empty strings clear links / teacher */
 const clearEmpty = (value) => {
-    for (const k of ['meetingUrl', 'recordingUrl', 'mentor']) if (value[k] === '') value[k] = null;
+    for (const k of ['meetingUrl', 'recordingUrl', 'notesUrl', 'mentor']) if (value[k] === '') value[k] = null;
     return value;
 };
 

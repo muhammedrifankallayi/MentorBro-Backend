@@ -17,6 +17,10 @@ const aiSessionSchema = new mongoose.Schema({
     meetingUrl: { type: String, default: null, trim: true },
     /** Unlisted YouTube link, added after the session. */
     recordingUrl: { type: String, default: null, trim: true },
+    /** Google Drive (or any) link to this session's notes. */
+    notesUrl: { type: String, default: null, trim: true },
+    /** Set when the admin marks the session completed; notes unlock for paid students only then. */
+    completedAt: { type: Date, default: null },
 });
 
 /**

@@ -136,6 +136,8 @@ async function addSession(batchId, input) {
         learningPoints: input.learningPoints || [],
         meetingUrl: input.meetingUrl || null,
         recordingUrl: input.recordingUrl || null,
+        notesUrl: input.notesUrl || null,
+        completedAt: input.completed ? new Date() : null,
     });
     normaliseSessions(batch);
     await batch.save();
@@ -148,9 +150,10 @@ async function updateSession(batchId, sessionId, input) {
     const batch = await findBatch(batchId);
     const session = batch.sessions.id(sessionId);
     if (!session) throw new AppError('Session not found', 404);
-    for (const k of ['title', 'startsAt', 'durationMinutes', 'mentor', 'learningPoints', 'meetingUrl', 'recordingUrl']) {
+    for (const k of ['title', 'startsAt', 'durationMinutes', 'mentor', 'learningPoints', 'meetingUrl', 'recordingUrl', 'notesUrl']) {
         if (input[k] !== undefined) session[k] = input[k];
     }
+    if (input.completed !== undefined) session.completedAt = input.completed ? session.completedAt || new Date() : null;
     normaliseSessions(batch);
     await batch.save();
     await batch.populate('sessions.mentor', MENTOR_FIELDS);
