@@ -52,6 +52,11 @@ adminRouter.patch(
 adminRouter.delete('/batches/:id/sessions/:sessionId', validate(v.sessionParams, 'params'), admin.removeSession);
 adminRouter.get('/teachers', admin.listTeachers);
 
+adminRouter.get('/webinars', admin.listWebinars);
+adminRouter.post('/webinars', validate(v.createWebinar), admin.createWebinar);
+adminRouter.patch('/webinars/:id', validate(v.idParam, 'params'), validate(v.updateWebinar), admin.updateWebinar);
+adminRouter.delete('/webinars/:id', validate(v.idParam, 'params'), admin.deleteWebinar);
+
 router.use('/admin', adminRouter);
 
 /* ---------------------------------------------------------------- student (logged in) */
@@ -71,5 +76,8 @@ router.get('/portal/notes/:fileName', student.noteFile);
 router.get('/portal/group', student.group);
 router.get('/portal/certificate', student.certificate);
 router.get('/portal/certificate/download', student.certificateDownload);
+// free webinars: every logged-in student, paid or not
+router.get('/portal/webinars', student.webinars);
+router.post('/portal/webinars/:id/join', validate(v.sessionId, 'params'), student.joinWebinar);
 
 module.exports = router;

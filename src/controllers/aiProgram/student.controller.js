@@ -6,6 +6,7 @@ const paymentService = require('../../services/aiProgram/payment.service');
 const portalService = require('../../services/aiProgram/portal.service');
 const notesService = require('../../services/aiProgram/notes.service');
 const enrollment = require('../../services/aiProgram/enrollment.service');
+const webinarService = require('../../services/aiProgram/webinar.service');
 const { UPLOAD_MAX_BYTES, UPLOAD_MIME_TYPES } = require('../../services/aiProgram/constants');
 const { setSessionCookie, clearSessionCookie } = require('../../middleware/aiStudentAuth.middleware');
 
@@ -97,7 +98,12 @@ const submitPayment = catchAsync(async (req, res) => {
     ApiResponse.created(res, await paymentService.submit(req.aiStudent, req.body, req.files || {}), 'Payment submitted');
 });
 
+const webinars = catchAsync(async (req, res) => ApiResponse.success(res, await webinarService.portalList()));
+const joinWebinar = catchAsync(async (req, res) => ApiResponse.success(res, await webinarService.join(req.params.id)));
+
 module.exports = {
+    webinars,
+    joinWebinar,
     register,
     requestOtp,
     verify,

@@ -6,6 +6,7 @@ const paymentService = require('../../services/aiProgram/payment.service');
 const batchService = require('../../services/aiProgram/batch.service');
 const studentService = require('../../services/aiProgram/student.admin.service');
 const storage = require('../../services/aiProgram/storage');
+const webinarService = require('../../services/aiProgram/webinar.service');
 
 /* ---------------------------------------------------------------- overview & students */
 
@@ -103,7 +104,25 @@ const updateSession = catchAsync(async (req, res) =>
     ApiResponse.success(res, await batchService.updateSession(req.params.id, req.params.sessionId, req.body), 'Session updated')
 );
 
+/* ---------------------------------------------------------------- free webinars */
+
+const listWebinars = catchAsync(async (req, res) => ApiResponse.success(res, await webinarService.adminList()));
+const createWebinar = catchAsync(async (req, res) =>
+    ApiResponse.created(res, await webinarService.create(req.body), 'Webinar added')
+);
+const updateWebinar = catchAsync(async (req, res) =>
+    ApiResponse.success(res, await webinarService.update(req.params.id, req.body), 'Webinar saved')
+);
+const deleteWebinar = catchAsync(async (req, res) => {
+    await webinarService.remove(req.params.id);
+    ApiResponse.success(res, null, 'Webinar deleted');
+});
+
 module.exports = {
+    listWebinars,
+    createWebinar,
+    updateWebinar,
+    deleteWebinar,
     overview,
     listStudents,
     getStudent,

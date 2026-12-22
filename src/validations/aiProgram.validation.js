@@ -148,7 +148,34 @@ const createSession = Joi.object({
 
 const updateSession = Joi.object(sessionFields).min(1).custom(clearEmpty);
 
+const webinarFields = {
+    speakerName: Joi.string().trim().min(2).max(80),
+    speakerRole: Joi.string().trim().min(2).max(80),
+    experienceYears: Joi.number().integer().min(0).max(50).allow(null),
+    topic: Joi.string().trim().min(3).max(160),
+    description: Joi.string().trim().max(1000).allow(''),
+    startsAt: Joi.date().iso(),
+    durationMinutes: Joi.number().integer().min(15).max(480),
+    meetingUrl: url.allow(null, ''),
+    isPublished: Joi.boolean(),
+};
+const clearMeeting = (value) => {
+    if (value.meetingUrl === '') value.meetingUrl = null;
+    return value;
+};
+const createWebinar = Joi.object({
+    ...webinarFields,
+    speakerName: webinarFields.speakerName.required(),
+    speakerRole: webinarFields.speakerRole.required(),
+    topic: webinarFields.topic.required(),
+    startsAt: webinarFields.startsAt.required(),
+    durationMinutes: webinarFields.durationMinutes.default(60),
+}).custom(clearMeeting);
+const updateWebinar = Joi.object(webinarFields).min(1).custom(clearMeeting);
+
 module.exports = {
+    createWebinar,
+    updateWebinar,
     register,
     requestOtp,
     verifyOtp,
