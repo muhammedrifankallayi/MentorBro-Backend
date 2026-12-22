@@ -61,9 +61,9 @@ module.exports = {
 
     // AI Master Class (yourmentorbro.com webinar program)
     aiProgram: {
-        /** UPI ID that students pay to (shown as a QR code). */
-        upiVpa: process.env.AI_UPI_VPA || 'mentorbro@upi',
-        upiPayeeName: process.env.AI_UPI_PAYEE_NAME || 'Mentor Bro',
+        /** UPI ID that members pay to (shown as a QR code). */
+        upiVpa: process.env.AI_UPI_VPA || 'mentorbro01@fbl',
+        upiPayeeName: process.env.AI_UPI_PAYEE_NAME || 'MENTORBRO LEARNING LLP',
         /** Sessions a student must attend to unlock the certificate. */
         certMinSessions: parseInt(process.env.AI_CERT_MIN_SESSIONS) || 8,
         /**

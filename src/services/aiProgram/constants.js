@@ -18,7 +18,7 @@ const CURRICULUM = [
     'Future of AI Engineering',
 ];
 
-const PROFESSIONS = ['Student', 'Working Professional', 'Freelancer', 'Business Owner', 'Job Seeker', 'Other'];
+const PROFESSIONS = ['Student', 'Working Professional', 'Freelancer', 'Job Seeker', 'Other'];
 
 /** Amounts in paise. */
 const PLANS = {
