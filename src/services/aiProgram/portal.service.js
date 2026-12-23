@@ -25,7 +25,7 @@ async function me(student) {
     };
 }
 
-/** The batch's sessions; titles, teacher and learning points are visible to everyone, recordings only after payment. */
+/** The batch's sessions; titles, teacher and learning points are visible to everyone. */
 async function sessions(student) {
     const current = await enrollment.getCurrent(student);
     if (!current) return [];
@@ -73,7 +73,7 @@ async function join(student, sessionId) {
         throw new AppError(
             state === 'UPCOMING'
                 ? 'This session has not started yet. You can join 15 minutes before it starts.'
-                : 'This session has ended. Watch the recording in Session History.',
+                : 'This session has ended. You can see it in Session History.',
             409
         );
     }

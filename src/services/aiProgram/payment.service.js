@@ -2,6 +2,7 @@ const { AiPayment, AiStudent } = require('../../models/aiProgram');
 const { AppError } = require('../../utils');
 const config = require('../../config');
 const enrollment = require('./enrollment.service');
+const notify = require('./notify.service');
 const storage = require('./storage');
 const { ErrorCode, PLANS, OFFERED_PLANS, VERIFICATION_SLA_HOURS } = require('./constants');
 const { toAdminPaymentRow, toPaymentSummary } = require('./mappers');
@@ -62,6 +63,7 @@ async function submit(student, { plan: planId, utr }, files) {
             screenshot: savedScreenshot,
             collegeId: savedCollegeId,
         });
+        notify.paymentReceived(student, payment, current.batch);
         return toPaymentSummary(payment);
     } catch (error) {
         if (error.code === 11000) throw utrUsed();
@@ -109,14 +111,17 @@ async function approve(paymentId, adminId) {
         { _id: payment.student },
         { batch: payment.batch, status: 'ACTIVE', activatedAt: new Date() }
     );
+    notify.paymentConfirmed(payment);
 }
 
 async function reject(paymentId, adminId, reason) {
     const payment = await AiPayment.findOneAndUpdate(
         { _id: paymentId, status: 'SUBMITTED' },
-        { status: 'REJECTED', rejectionReason: reason, reviewedBy: adminId, reviewedAt: new Date() }
+        { status: 'REJECTED', rejectionReason: reason, reviewedBy: adminId, reviewedAt: new Date() },
+        { new: true }
     );
     if (!payment) throw new AppError('Payment not found or already reviewed', 409);
+    notify.paymentRejected(payment);
 }
 
 /** The stored proof for `kind` ('screenshot' | 'collegeId'), or 404. */

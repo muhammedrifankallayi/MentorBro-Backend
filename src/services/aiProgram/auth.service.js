@@ -4,6 +4,7 @@ const { AppError } = require('../../utils');
 const config = require('../../config');
 const otp = require('./otp.service');
 const enrollment = require('./enrollment.service');
+const notify = require('./notify.service');
 const { ErrorCode } = require('./constants');
 
 const TOKEN_ROLE = 'ai_student';
@@ -42,7 +43,8 @@ async function verify(email, code) {
             if (error.code === 11000) throw alreadyRegistered();
             throw error;
         }
-        await enrollment.assignToNextBatch(student._id);
+        student.batch = await enrollment.assignToNextBatch(student._id);
+        notify.registrationComplete(student);
     } else {
         student = await AiStudent.findOne({ email });
         if (!student) throw new AppError('No account found for this email.', 404, ErrorCode.NOT_REGISTERED);

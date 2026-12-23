@@ -64,6 +64,10 @@ module.exports = {
         /** UPI ID that members pay to (shown as a QR code). */
         upiVpa: process.env.AI_UPI_VPA || 'mentorbro01@fbl',
         upiPayeeName: process.env.AI_UPI_PAYEE_NAME || 'MENTORBRO LEARNING LLP',
+        /** Public address of the member portal, used for buttons in emails (no button when unset). */
+        appUrl: process.env.AI_APP_URL || null,
+        /** Set to 'false' to stop registration / payment emails (OTP emails are separate). */
+        memberEmails: process.env.AI_MEMBER_EMAILS !== 'false',
         /** Sessions a student must attend to unlock the certificate. */
         certMinSessions: parseInt(process.env.AI_CERT_MIN_SESSIONS) || 8,
         /**
