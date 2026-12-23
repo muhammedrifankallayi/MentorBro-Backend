@@ -98,7 +98,8 @@ const steps = (title, items) => `
   </table>`;
 
 /** The page every email shares: header band, white card, footer. */
-function layout({ preheader, eyebrow, heading, body }) {
+/** `plain`: only the logo bar and the body (no eyebrow, heading, sign-off or footer). */
+function layout({ preheader, eyebrow, heading, body, plain = false }) {
     const year = new Date().getFullYear();
     return `<!DOCTYPE html>
 <html lang="en">
@@ -122,12 +123,12 @@ function layout({ preheader, eyebrow, heading, body }) {
         </td></tr>
         <tr><td style="height:4px;background:${GOLD};font-size:0;line-height:0">&nbsp;</td></tr>
 
-        <tr><td style="background:#ffffff;padding:36px 36px 12px">
-          <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${GOLD}">${esc(eyebrow)}</p>
-          <h1 style="margin:0 0 20px;font-size:26px;line-height:1.25;font-weight:800;color:${NAVY};letter-spacing:-0.4px">${esc(heading)}</h1>
+        <tr><td style="background:#ffffff;padding:36px 36px ${plain ? '20px' : '12px'};${plain ? 'border-radius:0 0 16px 16px;' : ''}">
+          ${plain ? '' : `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${GOLD}">${esc(eyebrow)}</p>
+          <h1 style="margin:0 0 20px;font-size:26px;line-height:1.25;font-weight:800;color:${NAVY};letter-spacing:-0.4px">${esc(heading)}</h1>`}
           ${body}
         </td></tr>
-
+${plain ? '' : `
         <tr><td style="background:#ffffff;border-radius:0 0 16px 16px;padding:0 36px 32px">
           <p style="margin:8px 0 0;padding-top:20px;border-top:1px solid ${LINE};font-size:14px;line-height:1.6;color:${BODY}">
             Warm regards,<br><strong style="color:${NAVY}">Team Mentor Bro</strong>
@@ -139,7 +140,7 @@ function layout({ preheader, eyebrow, heading, body }) {
           Questions? Just reply to this email or message us on WhatsApp.<br>
           &copy; ${year} MentorBro Learning LLP. All rights reserved.
         </td></tr>
-
+`}
       </table>
     </td></tr>
   </table>
@@ -151,54 +152,63 @@ const signOff = '\n\nWarm regards,\nTeam Mentor Bro';
 
 /* -------------------------------------------------------------------- emails */
 
-/** After the email is verified and the account is created. */
-function registrationComplete({ name, email, batch, plan }) {
-    const payUrl = appLink('/payment');
-    const batchRows = batch
-        ? [
-              ['Batch', batch.title],
-              ['Starts on', date(batch.startDate)],
-          ]
-        : [['Batch', 'We will email you when the next batch opens']];
+/** After the email is verified and the account is created. The text is the team's own wording: keep it word for word. */
+const PORTAL_URL = 'https://ai.yourmentorbro.com';
+const PORTAL_HOST = 'ai.yourmentorbro.com';
+const REGISTRATION_SUBJECT = "You're One Step Closer to Becoming an AI Engineer! 🚀";
+const REGISTRATION_TEXT = `Dear Participant,
 
-    const body = [
-        p(`Hi ${esc(name)},`),
-        p(
-            `Welcome to the <strong style="color:${NAVY}">${esc(PROGRAM_NAME)}</strong>! Your account is ready. Over 10 live sessions you'll go from how LLMs work to building RAG apps, MCP servers and multi-agent systems.`
-        ),
-        detailsCard('Your registration', [['Name', name], ['Email', email], ...batchRows]),
-        batch
-            ? banner(
-                  'pending',
-                  'One step left: confirm your seat',
-                  `Pay <strong>${inr(plan.price)}</strong>${plan.mrp > plan.price ? ` <span style="text-decoration:line-through;opacity:.7">${inr(plan.mrp)}</span>` : ''} by UPI to <strong>${esc(config.aiProgram.upiVpa)}</strong> and upload the screenshot in the portal. Seats are limited.`
-              )
-            : '',
-        batch
-            ? steps('How to complete your enrolment', [
-                  'Open the <strong>Payment</strong> page in your member portal.',
-                  `Scan the QR or pay to <strong>${esc(config.aiProgram.upiVpa)}</strong> (${esc(config.aiProgram.upiPayeeName)}) from any UPI app.`,
-                  'Enter the 12-digit UTR and upload the payment screenshot.',
-                  `We verify it within ${VERIFICATION_SLA_HOURS} hours and unlock your sessions.`,
-              ])
-            : '',
-        batch ? button('Complete payment', payUrl) : '',
-    ].join('');
+Greetings from Mentor Bro!
 
-    const text =
-        `Hi ${name},\n\nWelcome to the ${PROGRAM_NAME}! Your account is ready.\n\n` +
-        (batch
-            ? `Batch: ${batch.title}\nStarts on: ${date(batch.startDate)}\n\n` +
-              `One step left: pay ${inr(plan.price)} by UPI to ${config.aiProgram.upiVpa} (${config.aiProgram.upiPayeeName}), ` +
-              `then enter the UTR and upload the screenshot on the Payment page${payUrl ? ` (${payUrl})` : ''}. ` +
-              `We verify it within ${VERIFICATION_SLA_HOURS} hours.`
-            : 'No batch is open right now. We will email you when the next batch opens.') +
-        signOff;
+Thank you for your interest in our Advanced LLM Systems & AI Agent Engineering Program.
+
+We have successfully received your pre-registration. Our team will contact you shortly to share further details.
+
+What Happens Next?
+Our team will contact you through a call and WhatsApp to share the program details.
+
+The upcoming batch schedule and commencement date will be announced shortly.
+
+You will be added to the official WhatsApp group for updates and announcements.
+
+The program will run for 10 days, with daily live classes lasting approximately 1 hour 15 minutes to 1 hour 30 minutes.
+
+Daily class timing will be either 7:45 PM or 8:00 PM.
+
+As the program is scheduled during the Christmas and New Year period, no sessions will be conducted on Christmas and New Year holidays. These holidays will be considered while preparing the final batch schedule.
+
+If you miss any session, you can cover it by attending the corresponding session in the next batch.
+
+Our team will share the confirmed batch schedule, joining instructions, and enrollment details through a call and WhatsApp.
+
+We look forward to connecting with you!
+
+Team Mentor Bro
+${PORTAL_HOST}`;
+
+function registrationComplete() {
+    // one paragraph per block; "What Happens Next?" is a heading line
+    const body = REGISTRATION_TEXT.split(/\n\s*\n/)
+        .map((block) =>
+            block
+                .split('\n')
+                .map((line) =>
+                    line === 'What Happens Next?'
+                        ? `<p style="margin:8px 0 12px;font-size:16px;font-weight:700;color:${NAVY}">${esc(line)}</p>`
+                        : line === 'Team Mentor Bro'
+                          ? `<p style="margin:0 0 4px;font-size:15px;line-height:1.65;font-weight:700;color:${NAVY}">${esc(line)}</p>`
+                          : line === PORTAL_HOST
+                            ? p(`<a href="${PORTAL_URL}" target="_blank" style="color:${NAVY};font-weight:700;text-decoration:underline">${esc(line)}</a>`)
+                            : p(esc(line))
+                )
+                .join('')
+        )
+        .join('');
 
     return {
-        subject: `Welcome to the ${PROGRAM_NAME}, ${name}!`,
-        html: layout({ preheader: 'Your account is ready. Complete your payment to confirm your seat.', eyebrow: 'Registration complete', heading: `Welcome aboard, ${name}!`, body }),
-        text,
+        subject: REGISTRATION_SUBJECT,
+        html: layout({ preheader: '', body, plain: true }),
+        text: REGISTRATION_TEXT,
     };
 }
 

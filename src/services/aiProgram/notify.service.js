@@ -7,7 +7,7 @@ const config = require('../../config');
 const { logger } = require('../../utils');
 const { sendEmail } = require('../../utils/mailer');
 const emails = require('./emails');
-const { PLANS, OFFERED_PLANS } = require('./constants');
+const { PLANS } = require('./constants');
 
 function send(kind, to, name, build) {
     if (!config.aiProgram.memberEmails || !to) return;
@@ -22,10 +22,7 @@ const planLabel = (id) => PLANS[id]?.label ?? id;
 
 /** Account created (email verified). */
 function registrationComplete(student) {
-    send('registration', student.email, student.name, async () => {
-        const batch = student.batch ? await AiBatch.findById(student.batch).select('title startDate').lean() : null;
-        return emails.registrationComplete({ name: student.name, email: student.email, batch, plan: PLANS[OFFERED_PLANS[0]] });
-    });
+    send('registration', student.email, student.name, () => emails.registrationComplete());
 }
 
 /** Payment proof submitted. */
