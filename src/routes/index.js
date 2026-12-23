@@ -15,6 +15,7 @@ const publicConfigRoutes = require('./publicConfig.routes');
 const aiCourseReviewRoutes = require('./aiCourseReview.routes');
 const employeeRoutes = require('./employee');
 const aiProgramRoutes = require('./aiProgram');
+const preRegistrationRoutes = require('./preRegistration.routes');
 
 const router = express.Router();
 
@@ -44,6 +45,7 @@ router.use('/issues', issueRoutes);
 router.use('/public-config', publicConfigRoutes);
 router.use('/ai-course-reviews', aiCourseReviewRoutes);
 router.use('/ai-program', aiProgramRoutes);
+router.use('/public/pre-registration', preRegistrationRoutes);
 
 module.exports = router;
 

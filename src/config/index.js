@@ -24,6 +24,7 @@ module.exports = {
             'https://work.yourmentorbro.com',
             'https://manage.yourmentorbro.com',
             "https://yourmentorbro.com",
+            "https://www.yourmentorbro.com",
             "http://localhost:5173",
             "https://emm.yourmentorbro.com",
             process.env.CORS_ORIGIN,
