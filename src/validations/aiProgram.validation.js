@@ -176,6 +176,15 @@ const createWebinar = Joi.object({
 }).custom(clearMeeting);
 const updateWebinar = Joi.object(webinarFields).min(1).custom(clearMeeting);
 
+/** Bulk reminder to unpaid members (Super Admin). */
+const unpaidReminder = Joi.object({
+    subject: Joi.string().trim().min(3).max(200).required().messages({ 'string.empty': 'Enter a subject' }),
+    message: Joi.string().trim().min(10).max(10000).required().messages({ 'string.empty': 'Enter the message' }),
+    batch: objectId.allow('', null).empty(null).empty(''),
+    testEmail: Joi.string().trim().lowercase().email().max(254).allow('', null).empty(null).empty(''),
+    dryRun: Joi.boolean().default(false),
+});
+
 module.exports = {
     createWebinar,
     updateWebinar,
@@ -195,4 +204,5 @@ module.exports = {
     updateBatch,
     createSession,
     updateSession,
+    unpaidReminder,
 };

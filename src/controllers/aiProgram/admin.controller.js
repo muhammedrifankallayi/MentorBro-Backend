@@ -7,6 +7,7 @@ const batchService = require('../../services/aiProgram/batch.service');
 const studentService = require('../../services/aiProgram/student.admin.service');
 const storage = require('../../services/aiProgram/storage');
 const webinarService = require('../../services/aiProgram/webinar.service');
+const reminderService = require('../../services/aiProgram/reminder.service');
 
 /* ---------------------------------------------------------------- overview & students */
 
@@ -118,7 +119,19 @@ const deleteWebinar = catchAsync(async (req, res) => {
     ApiResponse.success(res, null, 'Webinar deleted');
 });
 
+/* ---------------------------------------------------------------- reminder email to unpaid members */
+
+const sendUnpaidReminder = catchAsync(async (req, res) => {
+    const result = await reminderService.sendUnpaid(req.body);
+    const message = result.test ? `Test email sent to ${result.to}` : req.body.dryRun ? 'Recipients counted' : `Sending to ${result.recipients} members`;
+    ApiResponse.success(res, result, message, result.test || req.body.dryRun ? 200 : 202);
+});
+
+const unpaidReminderStatus = catchAsync(async (req, res) => ApiResponse.success(res, reminderService.status()));
+
 module.exports = {
+    sendUnpaidReminder,
+    unpaidReminderStatus,
     listWebinars,
     createWebinar,
     updateWebinar,

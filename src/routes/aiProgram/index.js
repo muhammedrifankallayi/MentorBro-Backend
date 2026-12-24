@@ -32,6 +32,9 @@ adminRouter.get('/students', validate(v.listStudents, 'query'), admin.listStuden
 adminRouter.get('/students/:id', validate(v.idParam, 'params'), admin.getStudent);
 adminRouter.patch('/students/:id', validate(v.idParam, 'params'), validate(v.updateStudent), admin.updateStudent);
 
+adminRouter.post('/reminders/unpaid', validate(v.unpaidReminder), admin.sendUnpaidReminder);
+adminRouter.get('/reminders/unpaid/status', admin.unpaidReminderStatus);
+
 adminRouter.get('/payments', validate(v.listPayments, 'query'), admin.listPayments);
 adminRouter.post('/payments/:id/approve', validate(v.idParam, 'params'), admin.approvePayment);
 adminRouter.post('/payments/:id/reject', validate(v.idParam, 'params'), validate(v.rejectPayment), admin.rejectPayment);

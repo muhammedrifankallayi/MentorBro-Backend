@@ -317,4 +317,29 @@ function paymentRejected({ name, payment, reason }) {
     };
 }
 
-module.exports = { registrationComplete, paymentReceived, paymentConfirmed, paymentRejected };
+/**
+ * Bulk reminder written by an admin in Super Admin (e.g. "seats almost full").
+ * Each line is a paragraph; **text** is bold; http(s) links are clickable; {name} becomes the member's name.
+ */
+function reminder({ subject, message, name }) {
+    const filled = message.replace(/\{name\}/gi, name || 'there');
+    const inline = (line) =>
+        esc(line)
+            .replace(/\*\*(.+?)\*\*/g, `<strong style="color:${NAVY}">$1</strong>`)
+            .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, `<a href="$1" target="_blank" style="color:${NAVY};font-weight:700;text-decoration:underline">$1</a>`);
+
+    const body = filled
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => p(inline(line)))
+        .join('');
+
+    return {
+        subject: subject.replace(/\{name\}/gi, name || 'there'),
+        html: layout({ preheader: '', body, plain: true }),
+        text: filled.replace(/\*\*(.+?)\*\*/g, '$1'),
+    };
+}
+
+module.exports = { registrationComplete, paymentReceived, paymentConfirmed, paymentRejected, reminder };
