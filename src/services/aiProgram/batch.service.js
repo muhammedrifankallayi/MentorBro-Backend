@@ -15,10 +15,10 @@ async function promoteStarted(now = new Date()) {
     ]);
 }
 
-/** Paid (ACTIVE) students per batch id. */
+/** Seats taken per batch id: paid (ACTIVE) plus reserved students. */
 async function seatCounts(batchIds) {
     const rows = await AiStudent.aggregate([
-        { $match: { batch: { $in: batchIds }, status: 'ACTIVE' } },
+        { $match: { batch: { $in: batchIds }, status: { $in: ['ACTIVE', 'RESERVED'] } } },
         { $group: { _id: '$batch', count: { $sum: 1 } } },
     ]);
     return new Map(rows.map((r) => [String(r._id), r.count]));

@@ -31,6 +31,11 @@ adminRouter.get('/overview', admin.overview);
 adminRouter.get('/students', validate(v.listStudents, 'query'), admin.listStudents);
 adminRouter.get('/students/:id', validate(v.idParam, 'params'), admin.getStudent);
 adminRouter.patch('/students/:id', validate(v.idParam, 'params'), validate(v.updateStudent), admin.updateStudent);
+adminRouter.post('/students/:id/transfer', validate(v.idParam, 'params'), validate(v.transferStudent), admin.transferStudent);
+
+adminRouter.get('/batch-requests', validate(v.listBatchRequests, 'query'), admin.listBatchRequests);
+adminRouter.post('/batch-requests/:id/approve', validate(v.idParam, 'params'), validate(v.approveBatchRequest), admin.approveBatchRequest);
+adminRouter.post('/batch-requests/:id/reject', validate(v.idParam, 'params'), validate(v.rejectPayment), admin.rejectBatchRequest);
 
 adminRouter.post('/reminders/unpaid', validate(v.unpaidReminder), admin.sendUnpaidReminder);
 adminRouter.get('/reminders/unpaid/status', admin.unpaidReminderStatus);
@@ -73,6 +78,10 @@ router.get('/payments/checkout', student.checkout);
 router.post('/payments', student.uploadPaymentFiles, validate(v.submitPayment), student.submitPayment);
 
 router.get('/portal/sessions', student.sessions);
+// batch change: upcoming batches to pick from, ask for a change, cancel the request
+router.get('/portal/batch-options', student.batchOptions);
+router.post('/portal/batch-request', validate(v.batchRequest), student.requestBatchChange);
+router.delete('/portal/batch-request', student.cancelBatchRequest);
 router.post('/portal/sessions/:id/join', validate(v.sessionId, 'params'), student.join);
 router.get('/portal/notes', student.notes);
 router.get('/portal/notes/:fileName', student.noteFile);

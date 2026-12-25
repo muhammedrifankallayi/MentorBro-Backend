@@ -7,6 +7,7 @@ const portalService = require('../../services/aiProgram/portal.service');
 const notesService = require('../../services/aiProgram/notes.service');
 const enrollment = require('../../services/aiProgram/enrollment.service');
 const webinarService = require('../../services/aiProgram/webinar.service');
+const transferService = require('../../services/aiProgram/transfer.service');
 const { UPLOAD_MAX_BYTES, UPLOAD_MIME_TYPES } = require('../../services/aiProgram/constants');
 const { setSessionCookie, clearSessionCookie } = require('../../middleware/aiStudentAuth.middleware');
 
@@ -106,7 +107,20 @@ const submitPayment = catchAsync(async (req, res) => {
 const webinars = catchAsync(async (req, res) => ApiResponse.success(res, await webinarService.portalList()));
 const joinWebinar = catchAsync(async (req, res) => ApiResponse.success(res, await webinarService.join(req.params.id)));
 
+const batchOptions = catchAsync(async (req, res) => ApiResponse.success(res, await transferService.options(req.aiStudent)));
+const requestBatchChange = catchAsync(async (req, res) => {
+    await transferService.request(req.aiStudent, req.body);
+    ApiResponse.created(res, await portalService.me(req.aiStudent), 'Request sent. We will get back to you soon.');
+});
+const cancelBatchRequest = catchAsync(async (req, res) => {
+    await transferService.cancelRequest(req.aiStudent);
+    ApiResponse.success(res, await portalService.me(req.aiStudent), 'Request cancelled');
+});
+
 module.exports = {
+    batchOptions,
+    requestBatchChange,
+    cancelBatchRequest,
     webinars,
     joinWebinar,
     register,

@@ -1,5 +1,7 @@
 /** Shapes sent to the web app and the Super Admin app. */
 
+const { PLANS } = require('./constants');
+
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
 function toUser(student) {
@@ -17,7 +19,11 @@ function toPaymentSummary(p) {
     return {
         id: String(p._id),
         plan: p.plan,
+        /** FULL | RESERVATION | BALANCE (older payments are FULL). */
+        kind: p.kind || 'FULL',
         amount: p.amount,
+        /** Full plan price, so a reservation can show what is still due. */
+        planPrice: PLANS[p.plan]?.price ?? null,
         utr: p.utr,
         status: p.status,
         rejectionReason: p.rejectionReason,

@@ -3,6 +3,8 @@ const { AiAttendance, AiStudent } = require('../../models/aiProgram');
 const { AppError } = require('../../utils');
 const config = require('../../config');
 const enrollment = require('./enrollment.service');
+const payments = require('./payment.service');
+const transfers = require('./transfer.service');
 const { sessionState } = require('./schedule');
 const { renderCertificatePdf } = require('./certificate.pdf');
 const { toPaymentSummary, toUser, toMentor, iso } = require('./mappers');
@@ -22,6 +24,10 @@ async function me(student) {
               }
             : null,
         latestPayment: current?.latestPayment ? toPaymentSummary(current.latestPayment) : null,
+        /** { plan, paid, balanceDue } while the seat is reserved and the balance is unpaid (also while the balance is under review). */
+        reservation: await payments.reservationOf(current),
+        /** transfer (latest batch change), batchRequest, canRequestBatchChange */
+        ...(await transfers.memberInfo(student, current)),
     };
 }
 
@@ -35,6 +41,9 @@ async function sessions(student) {
     const attended = new Set(
         (await AiAttendance.find({ student: student._id, batch: current.batch._id }).distinct('session')).map(String)
     );
+
+    // days attended in an earlier batch before a batch change
+    const carried = transfers.carriedDays(student);
 
     const now = new Date();
     return [...current.batch.sessions]
@@ -50,6 +59,8 @@ async function sessions(student) {
             state: sessionState(s.startsAt, s.durationMinutes, now),
             unlocked,
             attended: attended.has(String(s._id)),
+            /** Title of the earlier batch where this day was attended (counts for the certificate), else null. */
+            attendedIn: !attended.has(String(s._id)) && carried.has(s.dayNumber) ? carried.get(s.dayNumber) : null,
             hasRecording: Boolean(s.recordingUrl),
             recordingUrl: unlocked ? s.recordingUrl : null,
             completed: Boolean(s.completedAt),
@@ -95,14 +106,20 @@ async function group(student) {
     return { whatsappGroupUrl: batch.whatsappGroupUrl };
 }
 
+/** Attendance counts by day number across batches, so days attended before a batch change still count. */
 async function certificateStatus(student) {
     const { batch } = await enrollment.requireActive(student);
-    const attended = await AiAttendance.countDocuments({ student: student._id, batch: batch._id });
+    const days = new Set(await transfers.attendedDaysIn(student._id, batch));
+    const here = days.size;
+    for (const day of transfers.carriedDays(student).keys()) days.add(day);
+    const attended = days.size;
     const totalSessions = batch.sessions.length;
     const required = Math.min(config.aiProgram.certMinSessions, totalSessions);
     return {
         eligible: totalSessions > 0 && attended >= required,
         attended,
+        /** Of `attended`, days that were attended in an earlier batch. */
+        carriedOver: attended - here,
         required,
         totalSessions,
         certificateNo: student.certificateNo,

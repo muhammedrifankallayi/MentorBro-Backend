@@ -49,6 +49,8 @@ const verifyOtp = Joi.object({
 
 const submitPayment = Joi.object({
     plan: Joi.string().valid(...Object.keys(PLANS)).required().messages({ 'any.only': 'Choose a plan' }),
+    /** BALANCE is decided by the server for reserved members, so only these two can be chosen. */
+    kind: Joi.string().valid('FULL', 'RESERVATION').default('FULL').messages({ 'any.only': 'Choose how you want to pay' }),
     utr: Joi.string()
         .trim()
         .uppercase()
@@ -70,12 +72,13 @@ const paginated = {
 
 const listStudents = Joi.object({
     ...paginated,
-    access: Joi.string().valid('ALL', 'ACTIVE', 'UNDER_REVIEW', 'PENDING', 'BLOCKED').default('ALL'),
+    access: Joi.string().valid('ALL', 'ACTIVE', 'RESERVED', 'UNDER_REVIEW', 'PENDING', 'BLOCKED').default('ALL'),
 });
 
 const listPayments = Joi.object({
     ...paginated,
     status: Joi.string().valid('SUBMITTED', 'APPROVED', 'REJECTED').default('SUBMITTED'),
+    kind: Joi.string().valid('FULL', 'RESERVATION', 'BALANCE').allow(''),
 });
 
 const idParam = Joi.object({ id: objectId.required() });
@@ -86,8 +89,31 @@ const rejectPayment = Joi.object({ reason: Joi.string().trim().min(3).max(300).r
 
 const updateStudent = Joi.object({
     isBlocked: Joi.boolean(),
-    batch: objectId,
 }).min(1);
+
+const reasonText = Joi.string().trim().min(5).max(300).required().messages({
+    'string.min': 'Please write a short reason (at least 5 characters)',
+    'string.empty': 'Please write a short reason',
+    'any.required': 'Please write a short reason',
+});
+
+/** Admin moves a member. force skips the seat limit and the one-change limit. */
+const transferStudent = Joi.object({
+    batch: objectId.required(),
+    reason: reasonText,
+    force: Joi.boolean().default(false),
+});
+
+/** Member asks to move to another batch. */
+const batchRequest = Joi.object({ batch: objectId.required(), reason: reasonText });
+
+const listBatchRequests = Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    limit: Joi.number().integer().min(1).max(100).default(20),
+    status: Joi.string().valid('PENDING', 'APPROVED', 'REJECTED').default('PENDING'),
+});
+
+const approveBatchRequest = Joi.object({ force: Joi.boolean().default(false) });
 
 const batchStatus = Joi.string().valid('DRAFT', 'OPEN', 'LIVE', 'COMPLETED', 'CANCELLED');
 
@@ -199,6 +225,10 @@ module.exports = {
     fileParams,
     sessionParams,
     rejectPayment,
+    transferStudent,
+    batchRequest,
+    listBatchRequests,
+    approveBatchRequest,
     updateStudent,
     createBatch,
     updateBatch,

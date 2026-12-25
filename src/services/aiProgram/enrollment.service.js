@@ -2,6 +2,9 @@ const { AiBatch, AiPayment, AiStudent } = require('../../models/aiProgram');
 const { AppError } = require('../../utils');
 const { ErrorCode } = require('./constants');
 
+/** Students holding a seat: fully paid or reserved. */
+const SEAT_STATUSES = ['ACTIVE', 'RESERVED'];
+
 /** A batch is closed to new students once it is LIVE/over or its start time has passed. */
 function hasStarted(batch, now = new Date()) {
     return batch.status !== 'OPEN' && batch.status !== 'DRAFT' ? true : batch.startDate <= now;
@@ -14,7 +17,7 @@ async function findNextOpenBatch() {
         .sort({ startDate: 1 })
         .select('_id seatLimit');
     for (const batch of candidates) {
-        const taken = await AiStudent.countDocuments({ batch: batch._id, status: 'ACTIVE' });
+        const taken = await AiStudent.countDocuments({ batch: batch._id, status: { $in: SEAT_STATUSES } });
         if (taken < batch.seatLimit) return batch;
     }
     return null;
@@ -33,6 +36,8 @@ async function assignToNextBatch(studentId) {
  * Students who registered while no batch was open, or who had not paid when their
  * batch started, are moved to the next open batch (one that has not started yet).
  * A student whose payment is waiting for review keeps their batch: the admin decides.
+ * A RESERVED student who has not paid the balance when the batch starts loses the
+ * reservation: they move to the next batch as PENDING (the seat-hold amount is forfeited).
  * @returns {Promise<{student, batch, latestPayment} | null>} null when no batch is available
  */
 async function getCurrent(student) {
@@ -42,15 +47,16 @@ async function getCurrent(student) {
         : null;
 
     const unpaidAndStarted =
-        batch && student.status === 'PENDING' && latestPayment?.status !== 'SUBMITTED' && hasStarted(batch);
+        batch && student.status !== 'ACTIVE' && latestPayment?.status !== 'SUBMITTED' && hasStarted(batch);
 
     if (!batch || unpaidAndStarted) {
         const nextId = await assignToNextBatch(student._id);
         if (!nextId) {
             // nothing open: leave the started batch so the student isn't shown its sessions
             if (batch) {
-                await AiStudent.updateOne({ _id: student._id }, { batch: null });
+                await AiStudent.updateOne({ _id: student._id }, { batch: null, status: 'PENDING', activatedAt: null });
                 student.batch = null;
+                student.status = 'PENDING';
             }
             return null;
         }
@@ -63,11 +69,16 @@ async function getCurrent(student) {
     return { student, batch, latestPayment };
 }
 
-/** 'NO_BATCH' | 'PAYMENT_REQUIRED' | 'UNDER_REVIEW' | 'ACTIVE' */
+/**
+ * 'NO_BATCH' | 'PAYMENT_REQUIRED' | 'UNDER_REVIEW' | 'RESERVED' | 'ACTIVE'
+ * UNDER_REVIEW covers any submitted payment (full, reservation or balance: see latestPayment.kind).
+ * RESERVED = seat held, balance due.
+ */
 function accessOf(current) {
     if (!current) return 'NO_BATCH';
     if (current.student.status === 'ACTIVE') return 'ACTIVE';
     if (current.latestPayment?.status === 'SUBMITTED') return 'UNDER_REVIEW';
+    if (current.student.status === 'RESERVED') return 'RESERVED';
     return 'PAYMENT_REQUIRED';
 }
 
@@ -80,4 +91,4 @@ async function requireActive(student) {
     return current;
 }
 
-module.exports = { hasStarted, findNextOpenBatch, assignToNextBatch, getCurrent, accessOf, requireActive };
+module.exports = { SEAT_STATUSES, hasStarted, findNextOpenBatch, assignToNextBatch, getCurrent, accessOf, requireActive };

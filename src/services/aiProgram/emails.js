@@ -288,6 +288,128 @@ function paymentConfirmed({ name, email, payment, batch, planLabel }) {
     };
 }
 
+/** Admin approved a seat reservation: seat held, balance still due before the batch starts. */
+function reservationConfirmed({ name, email, payment, batch, planLabel, balanceDue }) {
+    const payUrl = appLink('/payment');
+    const ref = `MB-${String(payment._id).slice(-8).toUpperCase()}`;
+    const deadline = batch?.startDate ? date(batch.startDate) : null;
+
+    const body = [
+        p(`Hi ${esc(name)},`),
+        banner(
+            'success',
+            'Your seat is reserved',
+            `We've verified your ${esc(inr(payment.amount))} reservation for the ${esc(PROGRAM_NAME)}. Your seat in <strong>${esc(batch?.title ?? 'the batch')}</strong> is held for you.`
+        ),
+        banner(
+            'pending',
+            `Balance due: ${esc(inr(balanceDue))}`,
+            `Pay the balance${deadline ? ` before <strong>${esc(deadline)}</strong>` : ' before the batch starts'} to unlock live sessions, notes and your certificate. If it isn't paid by then, the reservation lapses and the ${esc(inr(payment.amount))} is not refunded.`
+        ),
+        detailsCard('Reservation receipt', [
+            ['Receipt no.', ref],
+            ['Billed to', `${name} (${email})`],
+            ['Program', planLabel],
+            ['Batch', batch?.title],
+            ['UTR / Transaction ID', { html: `<span style="font-family:Consolas,Menlo,monospace">${esc(payment.utr)}</span>` }],
+            ['Confirmed on', dateTime(payment.reviewedAt || new Date())],
+            ['Amount paid', { html: `<span style="font-size:18px;font-weight:800">${inr(payment.amount)}</span>` }],
+            ['Balance due', { html: `<span style="color:#b45309;font-weight:800">${inr(balanceDue)}</span>` }],
+        ]),
+        button('Pay the balance', payUrl),
+    ].join('');
+
+    const text =
+        `Hi ${name},\n\nYour ${inr(payment.amount)} reservation is verified and your seat in the ${PROGRAM_NAME} (${batch?.title ?? '-'}) is held.\n\n` +
+        `Receipt no.: ${ref}\nUTR: ${payment.utr}\nAmount paid: ${inr(payment.amount)}\nBalance due: ${inr(balanceDue)}\n\n` +
+        `Pay the balance${deadline ? ` before ${deadline}` : ' before the batch starts'} to unlock sessions, notes and your certificate` +
+        `${payUrl ? ` (${payUrl})` : ''}. If it isn't paid by then, the reservation lapses and the reservation amount is not refunded.` +
+        signOff;
+
+    return {
+        subject: `Seat reserved: pay the balance to unlock the ${PROGRAM_NAME}`,
+        html: layout({ preheader: `Seat reserved. Balance due: ${inr(balanceDue)}.`, eyebrow: 'Seat reserved', heading: 'Your seat is reserved', body }),
+        text,
+    };
+}
+
+/** An admin moved the member to another batch (directly or by approving their request). */
+function batchTransferred({ name, fromTitle, batch, attendedDays, status }) {
+    const dashUrl = appLink('/sessions');
+    const days = attendedDays.length;
+    const payLine =
+        status === 'ACTIVE'
+            ? 'Your payment carries over: you keep full access in the new batch.'
+            : status === 'RESERVED'
+              ? `Your seat reservation carries over. Pay the balance before <strong>${esc(date(batch.startDate))}</strong> to unlock the sessions.`
+              : 'Complete your payment from the portal to unlock the sessions.';
+    const payText =
+        status === 'ACTIVE'
+            ? 'Your payment carries over: you keep full access in the new batch.'
+            : status === 'RESERVED'
+              ? `Your seat reservation carries over. Pay the balance before ${date(batch.startDate)} to unlock the sessions.`
+              : 'Complete your payment from the portal to unlock the sessions.';
+    const dayList = days ? `Day ${attendedDays.join(', ')}` : '';
+
+    const body = [
+        p(`Hi ${esc(name)},`),
+        banner(
+            'success',
+            `You've moved to ${esc(batch.title)}`,
+            `${fromTitle ? `We've moved you from <strong>${esc(fromTitle)}</strong> to <strong>${esc(batch.title)}</strong>.` : `You're now in <strong>${esc(batch.title)}</strong>.`} The first session is on <strong>${esc(date(batch.startDate))}</strong>.`
+        ),
+        detailsCard('Your new batch', [
+            ['Batch', batch.title],
+            ['Starts on', date(batch.startDate)],
+            ...(days ? [['Already attended', `${dayList} (${days} session${days > 1 ? 's' : ''})`]] : []),
+        ]),
+        steps("What's next", [
+            payLine,
+            days
+                ? `The ${days} session${days > 1 ? 's' : ''} you attended (${esc(dayList)}) still count${days > 1 ? '' : 's'} towards your certificate. You're welcome to attend ${days > 1 ? 'them' : 'it'} again in the new batch.`
+                : 'Join links appear in your portal before each session.',
+            batch.whatsappGroupUrl
+                ? `Join the new batch's WhatsApp group: <a href="${esc(batch.whatsappGroupUrl)}" style="color:${NAVY};font-weight:700">join the group</a>.`
+                : "Join the new batch's WhatsApp group from your portal.",
+        ]),
+        button('See your sessions', dashUrl),
+    ].join('');
+
+    const text =
+        `Hi ${name},\n\n` +
+        `${fromTitle ? `We've moved you from ${fromTitle} to ${batch.title}.` : `You're now in ${batch.title}.`} The first session is on ${date(batch.startDate)}.\n\n` +
+        `${payText}\n` +
+        (days ? `The sessions you attended (${dayList}) still count towards your certificate.\n` : '') +
+        (batch.whatsappGroupUrl ? `New WhatsApp group: ${batch.whatsappGroupUrl}\n` : '') +
+        (dashUrl ? `Sessions: ${dashUrl}\n` : '') +
+        signOff;
+
+    return {
+        subject: `Batch changed: you're now in ${batch.title} (${PROGRAM_NAME})`,
+        html: layout({ preheader: `Your new batch starts on ${date(batch.startDate)}.`, eyebrow: 'Batch changed', heading: 'Your batch has changed', body }),
+        text,
+    };
+}
+
+/** An admin rejected the member's batch-change request. */
+function batchRequestRejected({ name, reason }) {
+    const body = [
+        p(`Hi ${esc(name)},`),
+        p(`We couldn't approve your request to change your batch in the <strong style="color:${NAVY}">${esc(PROGRAM_NAME)}</strong>.`),
+        banner('error', 'Reason', esc(reason)),
+        p("You stay in your current batch. If you'd like to talk it through, reply to this email or message us on WhatsApp."),
+    ].join('');
+    const text =
+        `Hi ${name},\n\nWe couldn't approve your request to change your batch in the ${PROGRAM_NAME}.\n\nReason: ${reason}\n\n` +
+        `You stay in your current batch. Reply to this email if you'd like to talk it through.` +
+        signOff;
+    return {
+        subject: `About your batch change request (${PROGRAM_NAME})`,
+        html: layout({ preheader: 'Your batch change request was not approved.', eyebrow: 'Batch change', heading: 'Batch change not approved', body }),
+        text,
+    };
+}
+
 /** Admin rejected the payment proof; the member can submit again. */
 function paymentRejected({ name, payment, reason }) {
     const payUrl = appLink('/payment');
@@ -342,4 +464,4 @@ function reminder({ subject, message, name }) {
     };
 }
 
-module.exports = { registrationComplete, paymentReceived, paymentConfirmed, paymentRejected, reminder };
+module.exports = { registrationComplete, paymentReceived, paymentConfirmed, reservationConfirmed, paymentRejected, batchTransferred, batchRequestRejected, reminder };

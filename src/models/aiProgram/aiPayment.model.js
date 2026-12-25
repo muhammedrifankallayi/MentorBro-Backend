@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { PAYMENT_KINDS } = require('../../services/aiProgram/constants');
 
 /** Where an uploaded proof lives (Cloudinary private asset or local disk in development). */
 const storedFileSchema = new mongoose.Schema(
@@ -17,6 +18,8 @@ const aiPaymentSchema = new mongoose.Schema(
         student: { type: mongoose.Schema.Types.ObjectId, ref: 'AiStudent', required: true },
         batch: { type: mongoose.Schema.Types.ObjectId, ref: 'AiBatch', required: true },
         plan: { type: String, enum: ['PROFESSIONAL', 'STUDENT'], required: true },
+        /** FULL (whole price), RESERVATION (seat hold) or BALANCE (the rest after a reservation). Older payments are FULL. */
+        kind: { type: String, enum: PAYMENT_KINDS, default: 'FULL' },
         /** Paise. */
         amount: { type: Number, required: true },
         currency: { type: String, default: 'INR' },

@@ -29,6 +29,14 @@ const PLANS = {
 /** Plans students can buy now. PROFESSIONAL stays in PLANS so older payments still show correctly. */
 const OFFERED_PLANS = ['STUDENT'];
 
+/** Paise. Paying this holds a seat in the batch; the rest of the plan price is due before the batch starts. */
+const RESERVATION_AMOUNT = 19900;
+/** FULL = whole price at once; RESERVATION = seat-hold amount; BALANCE = the rest after a reservation. */
+const PAYMENT_KINDS = ['FULL', 'RESERVATION', 'BALANCE'];
+
+/** Batch changes allowed per member without an admin override. */
+const MAX_TRANSFERS = 1;
+
 const VERIFICATION_SLA_HOURS = 6;
 const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 const UPLOAD_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
@@ -45,6 +53,9 @@ const ErrorCode = {
     PAYMENT_ALREADY_SUBMITTED: 'PAYMENT_ALREADY_SUBMITTED',
     UTR_ALREADY_USED: 'UTR_ALREADY_USED',
     ACCOUNT_BLOCKED: 'ACCOUNT_BLOCKED',
+    /** Batch change: target batch is full / member already changed batch (admin may override). */
+    SEATS_FULL: 'SEATS_FULL',
+    TRANSFER_LIMIT: 'TRANSFER_LIMIT',
 };
 
 module.exports = {
@@ -55,6 +66,9 @@ module.exports = {
     PROFESSIONS,
     PLANS,
     OFFERED_PLANS,
+    RESERVATION_AMOUNT,
+    PAYMENT_KINDS,
+    MAX_TRANSFERS,
     VERIFICATION_SLA_HOURS,
     UPLOAD_MAX_BYTES,
     UPLOAD_MIME_TYPES,

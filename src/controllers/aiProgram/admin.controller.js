@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../../config');
 const { AppError, ApiResponse, catchAsync } = require('../../utils');
 const paymentService = require('../../services/aiProgram/payment.service');
+const transferService = require('../../services/aiProgram/transfer.service');
 const batchService = require('../../services/aiProgram/batch.service');
 const studentService = require('../../services/aiProgram/student.admin.service');
 const storage = require('../../services/aiProgram/storage');
@@ -32,13 +33,40 @@ const listPayments = catchAsync(async (req, res) => {
 });
 
 const approvePayment = catchAsync(async (req, res) => {
-    await paymentService.approve(req.params.id, req.user._id);
-    ApiResponse.success(res, { ok: true }, 'Payment approved. The student now has full access.');
+    const payment = await paymentService.approve(req.params.id, req.user._id);
+    ApiResponse.success(
+        res,
+        { ok: true },
+        payment.kind === 'RESERVATION' ? 'Seat reservation approved. The balance is still pending.' : 'Payment approved. The member now has full access.'
+    );
 });
 
 const rejectPayment = catchAsync(async (req, res) => {
     await paymentService.reject(req.params.id, req.user._id, req.body.reason);
     ApiResponse.success(res, { ok: true }, 'Payment rejected');
+});
+
+/* ---------------------------------------------------------------- batch changes */
+
+const transferStudent = catchAsync(async (req, res) => {
+    const { batch, reason, force } = req.body;
+    const entry = await transferService.transfer(req.params.id, batch, { reason, force, adminId: req.user._id });
+    ApiResponse.success(res, await studentService.detail(req.params.id), `Moved to ${entry.toTitle}`);
+});
+
+const listBatchRequests = catchAsync(async (req, res) => {
+    const { data, ...pagination } = await transferService.listRequests(req.query);
+    ApiResponse.list(res, data, pagination);
+});
+
+const approveBatchRequest = catchAsync(async (req, res) => {
+    const entry = await transferService.approveRequest(req.params.id, req.user._id, req.body);
+    ApiResponse.success(res, { ok: true }, `Request approved. The member is now in ${entry.toTitle}.`);
+});
+
+const rejectBatchRequest = catchAsync(async (req, res) => {
+    await transferService.rejectRequest(req.params.id, req.user._id, req.body.reason);
+    ApiResponse.success(res, { ok: true }, 'Request rejected');
 });
 
 /** Short-lived token for opening a locally stored file (development without Cloudinary). */
@@ -130,6 +158,10 @@ const sendUnpaidReminder = catchAsync(async (req, res) => {
 const unpaidReminderStatus = catchAsync(async (req, res) => ApiResponse.success(res, reminderService.status()));
 
 module.exports = {
+    transferStudent,
+    listBatchRequests,
+    approveBatchRequest,
+    rejectBatchRequest,
     sendUnpaidReminder,
     unpaidReminderStatus,
     listWebinars,
